@@ -22,3 +22,16 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+
+tutorials/*
+temp/*
+/.venv
+**/__pycache__
+**/node_modules/
+TODO.md
+Plan.md
+**/*.db
+test*
+venv/
+playwright/

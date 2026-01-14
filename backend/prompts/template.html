@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<meta name="color-scheme" content="dark">
+	<title>Interactive Learning Experience</title>
+
+	<style>
+		:root {
+			--bg-darker: oklch(0.15 0 0);
+			--bg-base: oklch(0.20 0 0);
+			--bg-lighter: oklch(1 0 0 / 10%);
+			--text-primary: oklch(0.985 0 0);
+			--text-muted: oklch(0.708 0 0);
+			--accent-primary: oklch(0.61 0.16 146);
+			--accent-secondary: oklch(0.77 0.16 100);
+			/* You may add more if needed for color coding. */
+			--negative: oklch(0.5 0.16 24.5);;
+			--positive: var(--accent-primary);
+			--radius: 10px;
+			--gap: 16px;
+			--max-width: 800px;
+			--font-inter: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+		}
+
+		/* Page base */
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+		html,body { height: 100%; background: var(--bg-darker); }
+		body {
+			margin: 0;
+			font-family: var(--font-inter);
+			color: var(--text-primary);
+			-webkit-font-smoothing:antialiased;
+			-moz-osx-font-smoothing:grayscale;
+			box-sizing: border-box;
+            background-attachment: fixed;
+			overflow-x: hidden;
+		}
+
+		h1, h2, h3, h4, h5, h6 { max-width: 75%; margin-left: auto; margin-right: auto; }
+
+		p, ul {
+			max-width: 75%;
+			margin: 10px auto;
+			line-height: 1.75;
+		}
+
+		ul { padding-left: 2rem; }
+
+		code { font-size: 1em; }
+
+		main {
+			width: 100vw;
+			max-width: 1000px;
+			min-height: 70vh;
+			margin: 0 auto;
+			overflow-x: hidden;
+		}
+
+		strong {
+			color: var(--accent-primary);
+			font-weight: 600;
+		}
+
+		h2 {
+			font-size: 2.5rem;
+			margin-bottom: 16px;
+			text-align: center;
+			text-wrap: balance;
+		}
+
+		section {
+			max-width: var(--max-width);
+			margin: 30px auto; 
+			border-bottom: 1px solid var(--bg-lighter);
+        }
+
+        .card { 
+			padding: 24px;
+			max-width: var(--max-width);
+			margin: 64px auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+			gap: var(--gap);
+			border: 1px solid var(--bg-lighter);
+            border-radius: var(--radius);
+            background: var(--bg-base);
+		}
+
+		.button {
+			background-color: var(--bg-base);
+			color: var(--text-muted);
+			border: 2px solid var(--text-muted);
+			border-radius: var(--radius);
+			padding: 12px 24px;
+			font-size: 16px;
+			font-weight: 600;
+			cursor: pointer;
+			transition: all 0.3s ease;
+		}
+
+		.button-primary {
+			color: var(--accent-primary);
+			border: 2px solid var(--accent-primary);
+		}
+
+		.button:hover {
+			border-color: var(--text-primary);
+			color: var(--text-primary);
+		}
+
+		/* --- HERO SECTION --- */
+        #hero {
+			padding: 120px 20px 60px 20px;
+            display: flex;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+			justify-content: center;
+    		max-width: 1000px;
+			margin: auto;
+        }
+
+		.hero-content {
+            max-width: var(--max-width);
+        }
+
+        .hero-content h1 {
+            font-size: 5rem;
+            line-height: 0.9;
+            margin-bottom: 20px;
+			text-wrap: balance;
+        }
+
+		.hero-content h1 strong { text-shadow: 0 0 5px currentColor; }
+
+        .hero-content p {
+            font-size: 1.5rem;
+            color: var(--text-muted);
+            margin-bottom: 40px;
+            max-width: var(--max-width);
+			text-wrap: balance;
+        }
+
+	</style>
+</head>
+<body>
+
+	<div id="hero">
+		<div class="hero-content">
+			<!-- Do not remove these IDs as they are used to extract the tutorial title and tagline later. -->
+			<h1 id="tutorial-title">Tutorial title here with some <strong>highlighted text</strong></h1>
+			<p id="tutorial-tagline">Engage with dynamic content designed to enhance your understanding through interactivity and practical application.</p>
+		</div>
+	</div>
+
+<main>
+
+	<section>
+		<h2>1. Step one</h2>
+		<p>This is a sample paragraph within the section. Only use color to emphasize <strong>important keywords</strong> or related concepts.</p>
+			<div class="card">
+				<h2>Interactive Card Title</h2>
+				<p>Single sentence advertising what to expect and why to care.</p>
+				<button class="button">Click Me</button>
+			</div>
+	</section>
+
+	<section>
+		<h2>2. Step two</h2>
+		<p>This is a sample paragraph within the section. Only use color to emphasize <strong>important keywords</strong> or related concepts.</p>
+			<div class="card">
+				<h2>Interactive Card Title</h2>
+				<p>Single sentence advertising what to expect and why to care.</p>
+				<button class="button">Click Me</button>
+			</div>
+	</section>
+
+</main>
+<script>
+
+</script>
+</body>
+</html>
+

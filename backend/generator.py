@@ -1,0 +1,516 @@
+from langgraph.graph import StateGraph, END
+from langgraph.checkpoint.memory import MemorySaver
+from langchain_core.messages import HumanMessage, AIMessage
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_openai import ChatOpenAI
+
+import db as dbmod
+from tools import check_syntax, check_html_runtime, extract_html_block, extract_content
+import prompt_manager
+from task_tracker import tracker
+
+from functools import wraps
+from typing import Callable, Any, Literal
+import re
+from html import unescape
+from PIL import Image
+import base64
+from io import BytesIO
+from typing import TypedDict
+import json
+import time
+import os
+import uuid
+
+ROOT_DIR = os.path.join(os.path.dirname(__file__), "..")
+PAGES_DIR = os.path.join(ROOT_DIR, "tutorials")
+TEMP_DIR = os.path.join(ROOT_DIR, "temp")
+
+google_llm = ChatGoogleGenerativeAI(
+    api_key = os.getenv("GEMINI"),
+    model = "gemini-3-flash-preview",
+    temperature = 0,
+    max_tokens = None,
+    max_retries = 1,
+    timeout = 300,
+)
+
+openai_llm = ChatOpenAI(
+    api_key=os.getenv("OPENAI"),
+    model="gpt-5.1",
+    temperature = 0,
+    max_tokens = None,
+    max_retries = 1,
+    timeout = 300,
+)
+
+openai_llm_mini = ChatOpenAI(
+    api_key=os.getenv("OPENAI"),
+    model="gpt-5-mini",
+    temperature = 0,
+    max_tokens = None,
+    max_retries = 1,
+    timeout = 300,
+)
+
+class State(TypedDict):
+    project_id: str
+    topic: str
+    title: str
+    tagline: str
+    user_info: str
+    tutorial_plan: str
+    code: str
+    runtime_errors: str
+    syntax_errors: str
+    visual_critic_report: str
+    code_critic_report: str
+    pedagogical_critic_report: str
+    iteration: int
+    result: str
+
+
+def generate_LLM_response(
+        prompt: str, 
+        image_path: str = None, 
+        agent_name: str = "unknown", 
+        state: dict | None = None, 
+        llm_provider: Literal["google", "openai", "openai_mini"] = "google"
+    ) -> str:
+
+    start_time = time.time()
+    print(f"Starting generation for {agent_name} of project {state['project_id']}")
+
+    if  llm_provider == "openai":
+        llm = openai_llm
+    elif llm_provider == "openai_mini":
+        llm = openai_llm_mini
+    else:
+        llm = google_llm
+
+    try:
+        if image_path:
+            image = Image.open(image_path)
+            buf = BytesIO()
+            # Prefer PNG if image has alpha/transparency, otherwise use JPEG
+            fmt = "PNG" if image.mode in ("RGBA", "LA") or (image.mode == "P" and image.info.get("transparency")) else "JPEG"
+            image.save(buf, format=fmt)
+            b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+            mime = "image/png" if fmt == "PNG" else "image/jpeg"
+
+            response:AIMessage = llm.invoke([
+                HumanMessage(content=[
+                    {"type": "text", "text": prompt},
+                    {
+                        "type": "image",
+                        "mime_type": mime,
+                        "base64": b64,
+                    }
+                    # {"type": "image_url", "image_url": {"url": image_path} } # cannot load local; workaround could be to access these static assets
+                ])
+            ])
+        else:
+            response:AIMessage = llm.invoke(prompt)
+
+        filename = state["project_id"] + "_logs.md"
+        with open(os.path.join(TEMP_DIR, filename), "a", encoding="utf-8") as f:
+            f.write(response.text + "\n\n\n\n")
+
+    except Exception as e:
+        print(f"Error generating LLM response: {e}", state)
+        # Log error to database
+        project_id = state.get("project_id") if state else None
+        if project_id:
+            context = f"Agent: {agent_name}, Prompt : {prompt}"
+            dbmod.save_error(project_id, f"LLM API error: {str(e)}", context)
+        raise
+
+    refused = response.additional_kwargs.get("refusal", None)
+    if refused:
+        print(f"LLM refused to generate response: {refused}", state)
+        # Log refusal to database
+        project_id = state.get("project_id") if state else None
+        if project_id:
+            context = f"Agent: {agent_name}, Prompt : {prompt}"
+            dbmod.save_error(project_id, f"LLM refused to generate response: {refused}", context)
+        raise Exception(f"LLM refused to generate response: {refused}")
+
+    # write response and metadata to project logs
+    # metadata = response.response_metadata or {} # this contains finish reason etc
+    metadata = response.usage_metadata or {} # this contains token info
+    
+    time_taken = time.time() - start_time
+    print(f"Finished generation for {agent_name} in project {state.get('project_id', 'unknown')} in {time_taken:.2f} seconds")
+
+    # If state has project_id and iteration info, try to save an Iteration record
+    try:
+        project_id = state.get("project_id") if state else None
+        iteration = state.get("iteration", 0) if state else 0
+        # response.response_metadata may contain token usage
+        input_tokens = metadata.get("input_tokens")
+        output_tokens = metadata.get("output_tokens")
+        total_tokens = metadata.get("total_tokens")
+        input_token_details = metadata.get("input_token_details", {})
+        output_token_details = metadata.get("output_token_details", {})
+        reasoning_tokens = output_token_details.get("reasoning_tokens")
+        cached_tokens = input_token_details.get("cached_tokens")
+        if project_id:
+            dbmod.save_iteration(
+                project_id = project_id,
+                iteration_index = iteration,
+                step = agent_name,
+                input_tokens = input_tokens,
+                output_tokens = output_tokens,
+                reasoning_tokens = reasoning_tokens,
+                time_taken = time_taken,
+            )
+    except Exception:
+        # non-fatal if db save fails
+        print("Warning: failed to save iteration info to database")
+        pass
+
+    # return response.content
+    return response.text
+
+
+
+
+def generate_tutorial_plan(state: dict) -> dict:
+    project_id = state["project_id"]
+    tracker.start_step(project_id, "Generate Plan")
+    
+    prompt = prompt_manager.get_tutorial_generator_prompt(state["topic"], state["user_info"])
+    response = generate_LLM_response(
+        prompt, 
+        agent_name = "Tutorial Generator", 
+        state = state,
+        llm_provider = "google"
+    )
+    
+    tracker.complete_step(project_id, "Generate Plan")
+    return {"tutorial_plan": response}
+
+
+def generate_website(state: dict) -> dict:
+    project_id = state["project_id"]
+    tracker.start_step(project_id, "Build Website")
+    
+    prompt = prompt_manager.get_website_generator_prompt(state["tutorial_plan"])
+    response = generate_LLM_response(
+        prompt, 
+        agent_name = "Website Generator", 
+        state = state,
+        llm_provider = "google"
+    )
+    code = extract_html_block(response)
+
+    tracker.complete_step(project_id, "Build Website")
+    return {"code": code, "iteration": 1}
+
+
+def fix_code(state: dict) -> dict:
+    project_id = state["project_id"]
+    iteration = state.get("iteration", 1)
+    
+    # Start the fixing step
+    
+    fixing_step_name = f"Fixing Issues #{iteration}" if iteration > 1 else "Fixing Issues"
+    tracker.start_step(project_id, fixing_step_name)
+    
+    critic_report = "## Code Critic Report\n\n" + state["code_critic_report"] + "\n\n"
+    critic_report += "## Visual Critic Report\n\n" + state["visual_critic_report"] + "\n\n" 
+    critic_report += "## Pedagogical Critic Report\n\n" + state["pedagogical_critic_report"] + "\n\n"
+    
+    prompt = prompt_manager.get_website_fixer_prompt(critic_report, state["code"])
+
+    fixed = generate_LLM_response(
+        prompt, 
+        agent_name = f"Website Fixer {iteration}", 
+        state = state, 
+        llm_provider = "openai" # used to be gemini but often timed out
+    )
+
+    fixed = extract_html_block(fixed)
+
+    filepath = os.path.join(TEMP_DIR, f"{state['project_id']}_v{iteration}.html")
+    with open(filepath, "w", encoding = "utf-8") as f:
+        f.write(fixed)
+
+    tracker.complete_step(project_id, fixing_step_name)
+    
+    return {"code": fixed, "iteration": iteration + 1}
+
+
+def visual_review(state: dict) -> dict:
+    """
+    Takes the screenshot and prompts the LLM to review the UI/UX of the site.
+    """
+
+    visual_reviewer_step_name = f"Visual Reviewer #{state['iteration']}" if state['iteration'] > 1 else "Visual Reviewer"
+    tracker.start_step(state["project_id"], visual_reviewer_step_name)
+
+    screenshot_src = os.path.join(TEMP_DIR, f"{state['project_id']}.png")
+
+    prompt = prompt_manager.get_visual_critic_prompt()
+    
+    critic_report = generate_LLM_response(
+        prompt, 
+        agent_name = f"Visual Critic {state['iteration']}", 
+        state = state, 
+        image_path = screenshot_src,
+        llm_provider = "openai_mini"
+    )
+
+    if critic_report.strip().lower().endswith("yes"):
+        tracker.complete_step(state["project_id"], visual_reviewer_step_name)
+    else:
+        tracker.complete_step(state["project_id"], visual_reviewer_step_name, new_description="We found critical issues with the visual design and usability.")
+
+    return {"visual_critic_report": critic_report}
+
+
+def pedagogical_review(state: dict) -> dict:
+    """
+    Takes the screenshot and prompts the LLM to review the pedagogical quality of the site.
+    """
+
+    pedagogical_reviewer_step_name = f"Pedagogical Reviewer #{state['iteration']}" if state['iteration'] > 1 else "Pedagogical Reviewer"
+    tracker.start_step(state["project_id"], pedagogical_reviewer_step_name)
+
+    screenshot_src = os.path.join(TEMP_DIR, f"{state['project_id']}.png")
+
+    prompt = prompt_manager.get_pedagogical_critic_prompt()
+    
+    critic_report = generate_LLM_response(
+        prompt, 
+        agent_name = f"Pedagogical Critic {state['iteration']}", 
+        state = state, 
+        image_path = screenshot_src,
+        llm_provider = "openai_mini"
+    )
+
+    if critic_report.strip().lower().endswith("yes"):
+        tracker.complete_step(state["project_id"], pedagogical_reviewer_step_name)
+    else:
+        tracker.complete_step(state["project_id"], pedagogical_reviewer_step_name, new_description="We found critical issues with the application of pedagogical principles.")
+
+    return {"pedagogical_critic_report": critic_report}
+
+
+def code_review(state: dict) -> dict:
+    """
+    Takes the code and console outputs and prompts the LLM to review the code for critical, production breaking errors.
+    """
+
+    code_reviewer_step_name = f"Code Reviewer #{state['iteration']}" if state['iteration'] > 1 else "Code Reviewer"
+
+    tracker.start_step(state["project_id"], code_reviewer_step_name)
+    
+    error_messages = state["syntax_errors"] + "\n\n" + state["runtime_errors"]
+
+    prompt = prompt_manager.get_code_critic_prompt(
+        html_code = state["code"],
+        error_messages = error_messages
+    )
+    
+    critic_report = generate_LLM_response(
+        prompt, 
+        agent_name = f"Code Critic {state['iteration']}", 
+        state = state,
+        llm_provider = "openai"
+    )
+
+    if critic_report.strip().lower().endswith("yes"):
+        tracker.complete_step(state["project_id"], code_reviewer_step_name)
+    else:
+        tracker.complete_step(state["project_id"], code_reviewer_step_name, new_description="We found critical issues in the code.")
+    
+    return {"code_critic_report": critic_report}
+
+
+def prep_review(state: dict) -> dict:
+    """
+    Takes the code, runs eslint and playwright to generate console outputs and a screenshot.
+    """
+    project_id = state["project_id"]
+    iteration = state.get("iteration", 1)
+    
+    # Start the review step for this iteration
+    reviewer_step_name = f"Preparing Reviews #{iteration}" if iteration > 1 else "Preparing Reviews"
+    tracker.start_step(project_id, reviewer_step_name)
+
+    filepath = os.path.join(PAGES_DIR, f"{state['project_id']}.html")
+    with open(filepath, "w", encoding = "utf-8") as f:
+        f.write(state["code"])
+
+    syntax_errors = check_syntax(filepath = filepath)
+
+    res = check_html_runtime(html_filepath= filepath, img_filepath=os.path.join(TEMP_DIR, f"{state['project_id']}.png"))
+    runtime_errors = "\n\n".join(res)
+
+    tracker.complete_step(project_id, reviewer_step_name)
+
+    return {"syntax_errors": syntax_errors, "runtime_errors": runtime_errors}
+
+
+def merge_reviews(state: dict) -> dict:
+    """
+    Checks whether either visual and code reviews found critical issues.
+    """
+
+    visual_critic_ok = state["visual_critic_report"].strip().lower().endswith("yes")
+    code_critic_ok = state["code_critic_report"].strip().lower().endswith("yes")
+    predagogical_critic_ok = state["pedagogical_critic_report"].strip().lower().endswith("yes")
+
+    print("Result of critics in project", state["project_id"], ":", f"{visual_critic_ok=}, {code_critic_ok=}, {predagogical_critic_ok=}")
+
+    result = "error"
+
+    if not state["syntax_errors"].strip() and visual_critic_ok and code_critic_ok and predagogical_critic_ok:
+        # NOTE: consider whether these are too strict. E.g., we are already not checking for runtime errors anymore
+        result = "success"
+
+    code = state["code"]
+    content = extract_content(code)
+
+    if "title" in content and content["title"].strip():
+        title = content["title"]
+    elif "title" in state and state["title"].strip():
+        title = state["title"]
+    else:
+        title = state["topic"].title()
+    
+    if "tagline" in content and content["tagline"].strip():
+        tagline = content["tagline"]
+    elif "tagline" in state and state["tagline"].strip():
+        tagline = state["tagline"]
+    else:
+        tagline = ""
+    
+    
+    filepath = os.path.join(PAGES_DIR, f"{state['project_id']}.html")
+    with open(filepath, "w", encoding = "utf-8") as f:
+        f.write(code)
+
+    return {"result": result, "code": code, "title": title, "tagline": tagline}
+
+
+
+def decide_outcome(state: dict) -> str:
+    """
+    At the end of the chain, decide whether to go for another iteration
+    """
+    project_id = state["project_id"]
+    iteration = state.get("iteration", 1)
+    
+    if state["result"] == "success":
+        return "finish"
+    if iteration < 3:
+        state["result"] = "error"
+        # Add steps for the next fix iteration
+        next_iter = iteration + 1
+        fixing_step_name = f"Fixing Issues #{iteration}" if iteration > 1 else "Fixing Issues" 
+        tracker.add_step(project_id, fixing_step_name, "Applying fixes based on review feedback", 45)
+        tracker.add_step(project_id, f"Preparing Reviews #{next_iter}", "Simulating website and taking screenshots", 60)
+        tracker.add_step(project_id, f"Code Reviewer #{next_iter}", "Checking the code for errors", 60)
+        tracker.add_step(project_id, f"Visual Reviewer #{next_iter}", "Testing usability", 30)
+        tracker.add_step(project_id, f"Pedagogical Reviewer #{next_iter}", "Assessing learning goals", 45)
+        return "iterate"
+    state["result"] = "failure"
+    return "finish"
+    
+
+
+graph = StateGraph(State)
+
+graph.add_node("Tutorial Planner", generate_tutorial_plan)
+graph.add_node("Website Generator", generate_website)
+graph.add_node("preparing reviews", prep_review)
+graph.add_node("Visual Critic", visual_review)
+graph.add_node("Code Critic", code_review)
+graph.add_node("Pedagogical Critic", pedagogical_review)
+graph.add_node("combining reviews", merge_reviews)
+graph.add_node("Code Fixer", fix_code)
+graph.set_entry_point("Tutorial Planner")
+graph.add_edge("Tutorial Planner", "Website Generator")
+graph.add_edge("Website Generator", "preparing reviews")
+graph.add_edge("preparing reviews", "Visual Critic")
+graph.add_edge("preparing reviews", "Code Critic")
+graph.add_edge("preparing reviews", "Pedagogical Critic")
+graph.add_edge(
+    ["Visual Critic", "Code Critic", "Pedagogical Critic"], 
+    "combining reviews"
+)
+graph.add_conditional_edges("combining reviews", decide_outcome,
+    {"finish": END, "iterate": "Code Fixer"}
+)
+graph.add_edge("Code Fixer", "preparing reviews")
+
+app = graph.compile(checkpointer = MemorySaver())
+
+def generate(topic: str, user_info: str = "", project_id: str = ""):
+    # Provide the checkpointer with a required configurable key.
+    print("# # # Generating project:", project_id, "# # #")
+
+    try:
+        thread_id = project_id or str(uuid.uuid4())
+        config = {"configurable": {"thread_id": thread_id}}
+
+        # Create the project in the task tracker and add initial steps
+        tracker.create_project(project_id)
+        tracker.add_step(project_id, "Generate Plan", "Generating the tutorial plan and structure", 30)
+        tracker.add_step(project_id, "Build Website", "Generating the website code", 45)
+        tracker.add_step(project_id, "Preparing Reviews", "Simulating website and taking screenshots", 60)
+        tracker.add_step(project_id, "Code Reviewer", "Checking the code for errors", 60)
+        tracker.add_step(project_id, "Visual Reviewer", "Testing usability", 30)
+        tracker.add_step(project_id, "Pedagogical Reviewer", "Assessing learning goals", 40)
+
+        # Pass the config into app.invoke so the MemorySaver checkpointer has the necessary keys.
+        result = app.invoke(
+            {
+                "topic": topic, 
+                "user_info": user_info, 
+                "project_id": project_id, 
+            },
+            config = config
+        )
+        
+        # Clean up the project from the tracker (this also sends "finished" event)
+        tracker.delete_project(project_id)
+        
+        return result
+    except Exception as e:
+        import traceback
+        print("Error during generation:", e)
+        traceback.print_exc()
+        # Log generation error to database
+        if project_id:
+            context = f"Topic: {topic}, User info: {user_info}"
+            dbmod.save_error(project_id, f"Generation error: {str(e)}", context)
+            # Abort and clean up (sends "aborted" event to subscribers)
+            tracker.abort_project(project_id)
+        raise e
+
+if __name__ == "__main__":
+
+    # TOPIC = "basic arithmetic in binary"
+    # USER_INFO = "business student getting into programming"
+    TOPIC = "SQL injections"
+    USER_INFO = ""
+
+
+    print(app.get_graph().draw_mermaid())
+
+    png = app.get_graph().draw_mermaid_png()
+    out_path = "graph.png"
+    with open(out_path, "wb") as f:
+        f.write(png)
+    print(f"Saved graph image to {out_path}")
+
+    project_id = TOPIC.replace(" ", "_").lower()
+
+    generate(
+        topic = TOPIC,
+        user_info = USER_INFO,
+        project_id = project_id,
+    )
