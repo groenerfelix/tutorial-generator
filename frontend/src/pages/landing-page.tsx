@@ -1,11 +1,25 @@
+import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowRight } from "lucide-react"
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
-import type { Project } from "@/lib/api"
+import { Card } from "@/components/ui/card"
+import { fetchProjects, type Project } from "@/lib/api"
 import GeneratorForm from "@/components/generator-form"
-import { timeAgo } from "@/lib/utils"
+import { ProjectCard } from "@/components/project-card"
 
-export function LandingPage({ projects }: { projects?: Project[] }) {
+export function LandingPage() {
+  const [projects, setProjects] = useState<Project[]>([])
+
+  useEffect(() => {
+    let mounted = true
+    fetchProjects()
+      .then((data) => {
+        if (mounted) setProjects(data.filter((p) => p.status === "public"))
+      })
+      .catch((err) => console.error("Failed to load projects:", err))
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -16,11 +30,11 @@ export function LandingPage({ projects }: { projects?: Project[] }) {
           <div
             className="h-[75vh] w-[75vh] bg-primary opacity-[0.025]"
             style={{
-              maskImage: "url(/logo.png)",
+              maskImage: "url(images/logo.png)",
               maskRepeat: "no-repeat",
               maskPosition: "center",
               maskSize: "contain",
-              WebkitMaskImage: "url(/logo.png)",
+              WebkitMaskImage: "url(images/logo.png)",
               WebkitMaskRepeat: "no-repeat",
               WebkitMaskPosition: "center",
               WebkitMaskSize: "contain",
@@ -52,19 +66,7 @@ export function LandingPage({ projects }: { projects?: Project[] }) {
           {((projects && projects.length > 0) ? projects.slice(0, 3) : null)?.map((p) => {
             const id = p.project_id
             return (
-              <Link key={id} to={`/tutorial/${encodeURIComponent(id)}`} className="block h-full">
-                <Card className="h-full transition-colors bg-muted/30 hover:bg-muted/50 hover:border-primary/50">
-                  <CardHeader>
-                    <CardTitle className="text-primary">{p.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="flex-1">
-                    {p.tagline ?? ""}
-                  </CardContent>
-                  <CardFooter className="text-muted-foreground">
-                    created {timeAgo(p.timestamp)}
-                  </CardFooter>
-                </Card>
-              </Link>
+              <ProjectCard key={id} project={p} />
             )
           })}
 
@@ -102,7 +104,7 @@ export function LandingPage({ projects }: { projects?: Project[] }) {
               </div>
               <div className="flex-1">
                 <div className="aspect-video rounded-2xl flex items-center justify-center hover:scale-[1.02] transition-transform duration-600">
-                  <img src="/agent-1.png" alt="Pedagogic Agent" className="h-full w-full object-contain rounded-2xl" />
+                  <img src="images/agent-1.png" alt="Pedagogic Agent" className="h-full w-full object-contain rounded-2xl" />
                 </div>
               </div>
             </div>
@@ -117,7 +119,7 @@ export function LandingPage({ projects }: { projects?: Project[] }) {
               </div>
               <div className="flex-1">
                 <div className="aspect-video rounded-2xl flex items-center justify-center hover:scale-[1.02] transition-transform duration-600">
-                  <img src="/agent-2.png" alt="Website Generation Agent" className="h-full w-full object-contain rounded-2xl" />
+                  <img src="images/agent-2.png" alt="Website Generation Agent" className="h-full w-full object-contain rounded-2xl" />
                 </div>
               </div>
             </div>
@@ -132,7 +134,7 @@ export function LandingPage({ projects }: { projects?: Project[] }) {
               </div>
               <div className="flex-1">
                 <div className="aspect-video rounded-2xl flex items-center justify-center hover:scale-[1.02] transition-transform duration-600">
-                  <img src="/agent-3.png" alt="Review and Iterate Agent" className="h-full w-full object-contain rounded-2xl" />
+                  <img src="images/agent-3.png" alt="Review and Iterate Agent" className="h-full w-full object-contain rounded-2xl" />
                 </div>
               </div>
             </div>

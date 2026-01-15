@@ -1,18 +1,28 @@
-import { Link } from "react-router-dom"
 import { useEffect, useMemo, useState } from "react"
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
-import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
-import { AlertTriangleIcon } from "lucide-react"
-import type { Project } from "@/lib/api"
+import { fetchProjects, type Project } from "@/lib/api"
+import { ProjectCard } from "@/components/project-card"
 
 
-export function CatalogPage({ projects }: { projects?: Project[] }) {
+export function CatalogPage() {
+  const [projects, setProjects] = useState<Project[]>([])
   const [query, setQuery] = useState("")
   const [debounced, setDebounced] = useState("")
   const [includeFailures, setIncludeFailures] = useState(false)
+
+  useEffect(() => {
+    let mounted = true
+    fetchProjects()
+      .then((data) => {
+        if (mounted) setProjects(data)
+      })
+      .catch((err) => console.error("Failed to load projects:", err))
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query), 100)
@@ -68,42 +78,11 @@ export function CatalogPage({ projects }: { projects?: Project[] }) {
         {filtered.length === 0 ? (
           <p className="text-muted-foreground col-span-full">No projects found.</p>
         ) : (
-          filtered.map((p) => {
-            const id = p.project_id ?? p.title
-            const date = p.timestamp ? new Date(p.timestamp).toLocaleString() : undefined
-            const isFailed = p.status === "failure"
-            return (
-              <Link key={id} to={p.project_id ? `/tutorial/${encodeURIComponent(p.project_id)}` : "#"} className="block h-full">
-                <Card className={`h-full transition-colors bg-muted/30 hover:bg-muted/50 hover:border-primary/50`}>
-                  <CardHeader>
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="text-primary">{p.title}</CardTitle>
-                      {isFailed && (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="text-muted-foreground shrink-0">
-                              <AlertTriangleIcon className="size-5" />
-                            </span>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            This project did not pass our quality assurance checks.
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
-                    </div>
-                  </CardHeader>
-                  <CardContent className="flex-1">
-                    {p.tagline ?? (date ? `Created: ${date}` : undefined)}
-                  </CardContent>
-                  <CardFooter className="text-muted-foreground">
-                    <span>created {date}</span>
-                  </CardFooter>
-                </Card>
-              </Link>
-            )
-          })
+          filtered.map((p) => (
+            <ProjectCard key={p.project_id ?? p.title} project={p} />
+          ))
         )}
-      </section>
+        </section>
     </div>
   )
 }

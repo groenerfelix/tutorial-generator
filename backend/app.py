@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from task_tracker import tracker
 from pydantic import BaseModel
+from datetime import datetime, timezone
 import db as dbmod
 import generator
 import hashlib
@@ -97,15 +98,12 @@ app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], #"http://0.0.0.0:8000", "http://localhost:8000", "https://tutorial-generator.felixgroener.de"],
+    allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-
-app.mount("/tutorials", StaticFiles(directory=PROJECTS_DIR, html=True), name="tutorials")
-app.mount("/", StaticFiles(directory=DIST_DIR, html=True), name="frontend")
 
 @app.post("/generate")
 def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
@@ -240,12 +238,14 @@ async def tracking(project_id: str):
         try:
             # Send connected event with current project state
             project_state = tracker.get_project_state(project_id)
-            yield f"data: {json.dumps({'event': 'connected', 'project': project_state})}\n\n"
+            now = datetime.now(timezone.utc).isoformat()
+            yield f"data: {json.dumps({'event': 'connected', 'project': project_state, 'now': now})}\n\n"
             
             while True:
                 try:
                     # wait for a message, but time out to send keepalive if idle
                     msg = await asyncio.wait_for(q.get(), timeout=KEEPALIVE_INTERVAL)
+                    msg['now'] = datetime.now(timezone.utc).isoformat()
                     yield f"data: {json.dumps(msg)}\n\n"
                     
                     # Stop streaming when generation is finished
@@ -307,6 +307,24 @@ def delete_project_endpoint(project_id: str, x_delete_password: str = Header(Non
         raise HTTPException(status_code=404, detail='project not found')
     return {"status": "deleted", "project_id": project_id}
 
+
+# Mount tutorials static files
+app.mount("/tutorials", StaticFiles(directory=PROJECTS_DIR, html=True), name="tutorials")
+
+# Mount static assets (js, css, etc.) from dist
+app.mount("/assets", StaticFiles(directory=os.path.join(DIST_DIR, "assets")), name="assets")
+app.mount("/images", StaticFiles(directory=os.path.join(DIST_DIR, "images")), name="images")
+
+# Catch-all route for SPA - serves index.html for any unmatched route
+# This allows React Router to handle client-side routing
+@app.get("/{full_path:path}")
+async def serve_spa(full_path: str):
+    """Serve the SPA index.html for all non-API routes."""
+    index_path = os.path.join(DIST_DIR, "index.html")
+    if os.path.exists(index_path):
+        with open(index_path, 'r', encoding='utf-8') as f:
+            return HTMLResponse(f.read())
+    raise HTTPException(status_code=404, detail="Path not found")
 
 if __name__ == "__main__":
     import uvicorn

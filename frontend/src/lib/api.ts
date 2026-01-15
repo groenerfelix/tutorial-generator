@@ -227,6 +227,7 @@ export type TrackingEvent = {
   event: "connected" | "created" | "step_started" | "step_completed" | "steps_added" | "finished" | "aborted"
   message: string
   project: ProjectTracking | null
+  now: string  // Server timestamp for time sync
 }
 
 export function subscribeToTracking(

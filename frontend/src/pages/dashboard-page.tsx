@@ -315,7 +315,7 @@ export function DashboardPage() {
       {/* Summary Cards */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatsCard title="Generation Steps" value={last24hIterations.length} subtitle={`in the past 24 hours`} />
-        <StatsCard title="Total Steps" value={iterations.length} subtitle={`across all ${projects.length} projects`} />
+        <StatsCard title="Total Steps" value={iterations.length} />
         <StatsCard title="Total Tokens" value={formatNumber(totalTokens)} subtitle={`in ${formatDuration(totalTime)} generation time`} />
       </section>
 
@@ -423,7 +423,7 @@ export function DashboardPage() {
                 <tr key={project.project_id} className="bg-card hover:bg-muted/30">
                   <td className="px-4 py-3">
                     <div>
-                      <Link to={`/project/${project.project_id}`} className="font-medium hover:underline">
+                      <Link to={`/tutorial/${project.project_id}`} className="font-medium hover:underline">
                         {project.title || project.project_id}
                       </Link>
                       <p className="text-xs text-muted-foreground truncate max-w-xs">{project.topic}</p>

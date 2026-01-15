@@ -20,7 +20,7 @@ function LoadingSpinner() {
     )
 }
 
-function StepItem({ step, isLast }: { step: Step; isLast: boolean }) {
+function StepItem({ step, isLast, serverTimeOffset }: { step: Step; isLast: boolean; serverTimeOffset: number }) {
     const isCompleted = step.ended_at !== null
     const isInProgress = step.started_at !== null && step.ended_at === null
     const isPending = step.started_at === null
@@ -36,12 +36,14 @@ function StepItem({ step, isLast }: { step: Step; isLast: boolean }) {
 
         const startTime = new Date(step.started_at).getTime()
         const updateElapsed = () => {
-            setElapsed(Math.floor((Date.now() - startTime) / 1000))
+            // Use server time offset to calculate accurate elapsed time
+            const serverNow = Date.now() + serverTimeOffset
+            setElapsed(Math.floor((serverNow - startTime) / 1000))
         }
         updateElapsed()
         const interval = setInterval(updateElapsed, 1000)
         return () => clearInterval(interval)
-    }, [isInProgress, step.started_at])
+    }, [isInProgress, step.started_at, serverTimeOffset])
 
     const duration = isCompleted && step.started_at && step.ended_at
         ? Math.floor((new Date(step.ended_at).getTime() - new Date(step.started_at).getTime()) / 1000)
@@ -90,6 +92,8 @@ export type StepsTrackerProps = {
 
 export function StepsTracker({ projectId, onFinished }: StepsTrackerProps) {
     const [project, setProject] = useState<ProjectTracking | null>(null)
+    // Offset = serverTime - clientTime (positive if server is ahead)
+    const [serverTimeOffset, setServerTimeOffset] = useState(0)
     const unsubscribeRef = useRef<(() => void) | null>(null)
 
     useEffect(() => {
@@ -103,6 +107,12 @@ export function StepsTracker({ projectId, onFinished }: StepsTrackerProps) {
         const unsubscribe = subscribeToTracking(
             projectId,
             (event) => {
+                // Calculate server time offset from the 'now' field
+                if (event.now) {
+                    const serverTime = new Date(event.now).getTime()
+                    const clientTime = Date.now()
+                    setServerTimeOffset(serverTime - clientTime)
+                }
                 if (event.project) {
                     setProject(event.project)
                 }
@@ -139,7 +149,8 @@ export function StepsTracker({ projectId, onFinished }: StepsTrackerProps) {
                 <StepItem 
                     key={`${step.name}-${index}`} 
                     step={step} 
-                    isLast={index === project.steps.length - 1} 
+                    isLast={index === project.steps.length - 1}
+                    serverTimeOffset={serverTimeOffset}
                 />
             ))}
         </div>
