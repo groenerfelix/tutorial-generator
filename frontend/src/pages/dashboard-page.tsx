@@ -3,6 +3,18 @@ import { Link } from "react-router-dom"
 import { X } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableHead,
+  TableRow,
+  TableCell,
+} from "@/components/ui/table"
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty"
 import { DeletePopover } from "@/components/delete-popover"
 import {
   fetchProjectsSummary,
@@ -96,25 +108,21 @@ function BarChart({
         {onSortChange && (
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">Sort by:</span>
-            <div className="inline-flex rounded-md border border-border overflow-hidden">
-              <button
-                onClick={() => onSortChange("name")}
-                className={`px-3 py-1 text-sm transition-colors ${sortBy === "name" ? "bg-background text-muted-foreground" : "hover:bg-muted cursor-pointer"}`}
-              >
-                Name
-              </button>
-              <button
-                onClick={() => onSortChange("value")}
-                className={`px-3 py-1 text-sm transition-colors ${sortBy === "value" ? "bg-background text-muted-foreground" : "hover:bg-muted cursor-pointer"}`}
-              >
-                Value
-              </button>
-            </div>
+            <ToggleGroup 
+              type="single" 
+              value={sortBy} 
+              onValueChange={(val) => val && onSortChange(val as "name" | "value")}
+              variant="outline"
+              size="sm"
+            >
+              <ToggleGroupItem value="name">Name</ToggleGroupItem>
+              <ToggleGroupItem value="value">Value</ToggleGroupItem>
+            </ToggleGroup>
           </div>
         )}
       </div>
-      <table className="w-full border-separate border-spacing-y-2">
-        <tbody>
+      <Table>
+        <TableBody>
           {data.map((item, i) => {
             const inputVal = stacked && inputKey ? (item[inputKey] || 0) : 0
             const outputVal = stacked && outputKey ? (item[outputKey] || 0) : 0
@@ -124,9 +132,9 @@ function BarChart({
             const totalPct = (totalVal / maxValue) * 100
             
             return (
-              <tr key={i}>
-                <td className="text-sm text-muted-foreground whitespace-nowrap pr-3">{item[labelKey]}</td>
-                <td className="w-full">
+              <TableRow key={i} className="border-0">
+                <TableCell className="text-sm text-muted-foreground whitespace-nowrap pr-3 py-1">{item[labelKey]}</TableCell>
+                <TableCell className="w-full py-1">
                   <div className="h-6 bg-muted rounded overflow-hidden flex">
                     {stacked && inputKey && outputKey ? (
                       <>
@@ -146,13 +154,13 @@ function BarChart({
                       />
                     )}
                   </div>
-                </td>
-                <td className="w-16 text-sm text-right tabular-nums pl-3">{formatNumber(totalVal)}</td>
-              </tr>
+                </TableCell>
+                <TableCell className="w-16 text-sm text-right tabular-nums pl-3 py-1">{formatNumber(totalVal)}</TableCell>
+              </TableRow>
             )
           })}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   )
 }
@@ -289,7 +297,17 @@ export function DashboardPage() {
   if (loading) {
     return (
       <div className="mx-auto flex max-w-7xl flex-col gap-10 px-6 py-16">
-        <p className="text-muted-foreground">Loading dashboard...</p>
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-5 w-96" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-32 rounded-lg" />
+          ))}
+        </div>
+        <Skeleton className="h-64 rounded-lg" />
+        <Skeleton className="h-96 rounded-lg" />
       </div>
     )
   }
@@ -324,36 +342,39 @@ export function DashboardPage() {
         <div className="rounded-lg border border-border bg-card p-6 shadow-xs">
           <h2 className="mb-4 text-lg font-semibold">Agent Token Stats</h2>
           {detailedAgentStats.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead className="border-b text-left text-muted-foreground">
-                  <tr>
-                    <th className="pb-2 pr-4">Agent</th>
-                    <th className="pb-2 pr-4 text-center">Count</th>
-                    <th className="pb-2 pr-4 text-center">Mean Input</th>
-                    <th className="pb-2 pr-4 text-center">Mean Output</th>
-                    <th className="pb-2 pr-4 text-center">Tokens SD</th>
-                    <th className="pb-2 pr-4 text-center">Mean Time</th>
-                    <th className="pb-2 pr-4 text-center">Time SD</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/50">
-                  {detailedAgentStats.map(stat => (
-                    <tr key={stat.agent}>
-                      <td className="py-2 pr-4 font-medium">{stat.agent.replace(/_/g, " ")}</td>
-                      <td className="py-2 pr-4 text-center tabular-nums">{stat.count}</td>
-                      <td className="py-2 pr-4 text-center tabular-nums">{formatNumber(stat.mean_input)}</td>
-                      <td className="py-2 pr-4 text-center tabular-nums">{formatNumber(stat.mean_output)}</td>
-                      <td className="py-2 pr-4 text-center tabular-nums">±{formatNumber(stat.std_tokens)}</td>
-                      <td className="py-2 pr-4 text-center tabular-nums">{formatDuration(stat.mean_time)}</td>
-                      <td className="py-2 pr-4 text-center tabular-nums">±{formatDuration(stat.std_time)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead>Agent</TableHead>
+                  <TableHead className="text-center">Count</TableHead>
+                  <TableHead className="text-center">Mean Input</TableHead>
+                  <TableHead className="text-center">Mean Output</TableHead>
+                  <TableHead className="text-center">Tokens SD</TableHead>
+                  <TableHead className="text-center">Mean Time</TableHead>
+                  <TableHead className="text-center">Time SD</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody className="text-muted-foreground">
+                {detailedAgentStats.map(stat => (
+                  <TableRow key={stat.agent}>
+                    <TableCell className="font-medium text-foreground">{stat.agent.replace(/_/g, " ")}</TableCell>
+                    <TableCell className="text-center tabular-nums">{stat.count}</TableCell>
+                    <TableCell className="text-center tabular-nums">{formatNumber(stat.mean_input)}</TableCell>
+                    <TableCell className="text-center tabular-nums">{formatNumber(stat.mean_output)}</TableCell>
+                    <TableCell className="text-center tabular-nums">±{formatNumber(stat.std_tokens)}</TableCell>
+                    <TableCell className="text-center tabular-nums">{formatDuration(stat.mean_time)}</TableCell>
+                    <TableCell className="text-center tabular-nums">±{formatDuration(stat.std_time)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           ) : (
-            <p className="text-muted-foreground">No agent stats available.</p>
+            <Empty className="border-0 p-8">
+              <EmptyHeader>
+                <EmptyTitle>No agent stats</EmptyTitle>
+                <EmptyDescription>No agent stats available yet.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )}
         </div>
       </section>
@@ -365,20 +386,16 @@ export function DashboardPage() {
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
               <span className="text-sm text-muted-foreground">Show:</span>
-              <div className="inline-flex rounded-md border border-border overflow-hidden">
-                <button
-                  onClick={() => setStepMetric("tokens")}
-                  className={`px-3 py-1 text-sm transition-colors ${stepMetric === "tokens" ? "bg-background text-muted-foreground" : "hover:bg-muted cursor-pointer"}`}
-                >
-                  Tokens
-                </button>
-                <button
-                  onClick={() => setStepMetric("time")}
-                  className={`px-3 py-1 text-sm transition-colors ${stepMetric === "time" ? "bg-background text-muted-foreground" : "hover:bg-muted cursor-pointer"}`}
-                >
-                  Time
-                </button>
-              </div>
+              <ToggleGroup 
+                type="single" 
+                value={stepMetric} 
+                onValueChange={(val) => val && setStepMetric(val as "tokens" | "time")}
+                variant="outline"
+                size="sm"
+              >
+                <ToggleGroupItem value="tokens">Tokens</ToggleGroupItem>
+                <ToggleGroupItem value="time">Time</ToggleGroupItem>
+              </ToggleGroup>
             </div>
           </div>
         </div>
@@ -395,70 +412,80 @@ export function DashboardPage() {
             outputKey="mean_output_tokens"
           />
         ) : (
-          <p className="text-muted-foreground">No step data available.</p>
+          <Empty className="border-0 p-8">
+            <EmptyHeader>
+              <EmptyTitle>No step data</EmptyTitle>
+              <EmptyDescription>No step data available yet.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         )}
       </section>
 
       {/* Projects Table */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
+      <section className="rounded-lg border border-border bg-card p-6 shadow-xs">
+        <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">All Projects</h2>
           <span className="text-sm text-muted-foreground">{projects.length} projects</span>
         </div>
-        <div className="overflow-x-auto rounded-lg border border-border shadow-xs">
-          <table className="min-w-full divide-y divide-border/70 text-left text-sm">
-            <thead className="bg-muted/50 text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">Project</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 font-medium text-right">Iterations</th>
-                <th className="px-4 py-3 font-medium text-right">Tokens</th>
-                <th className="px-4 py-3 font-medium text-right">Time</th>
-                <th className="px-4 py-3 font-medium">Created</th>
-                <th className="px-4 py-3 font-medium text-center">Delete</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {projects.map(project => (
-                <tr key={project.project_id} className="bg-card hover:bg-muted/30">
-                  <td className="px-4 py-3">
-                    <div>
-                      <Link to={`/tutorial/${project.project_id}`} className="font-medium hover:underline">
-                        {project.title || project.project_id}
-                      </Link>
-                      <p className="text-xs text-muted-foreground truncate max-w-xs">{project.topic}</p>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <StatusBadge status={project.status} />
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{project.iterations}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatNumber(project.total_tokens)}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatDuration(project.total_time)}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {new Date(project.timestamp).toLocaleDateString()}
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <button
-                      onClick={() => handleDeleteClick(project.project_id, project.title)}
-                      className="inline-flex items-center justify-center rounded p-1 text-red-500 hover:bg-red-100 hover:text-red-700 dark:hover:bg-red-900/30 cursor-pointer"
-                      title="Delete project"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {projects.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                    No projects found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead>Project</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="text-right">Iterations</TableHead>
+              <TableHead className="text-right">Tokens</TableHead>
+              <TableHead className="text-right">Time</TableHead>
+              <TableHead>Created</TableHead>
+              <TableHead className="text-center">Delete</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody className="text-muted-foreground">
+            {projects.map(project => (
+              <TableRow key={project.project_id}>
+                <TableCell>
+                  <div>
+                    <Link to={`/tutorial/${project.project_id}`} className="font-medium text-foreground hover:underline">
+                      {project.title || project.project_id}
+                    </Link>
+                    <p className="text-xs truncate max-w-xs">{project.topic}</p>
+                  </div>
+                </TableCell>
+                <TableCell className="text-center">
+                  <StatusBadge status={project.status} />
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{project.iterations}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatNumber(project.total_tokens)}</TableCell>
+                <TableCell className="text-right tabular-nums">{formatDuration(project.total_time)}</TableCell>
+                <TableCell>
+                  {new Date(project.timestamp).toLocaleDateString()}
+                </TableCell>
+                <TableCell className="text-center">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleDeleteClick(project.project_id, project.title)}
+                    className="text-red-500 hover:bg-red-100 hover:text-red-700 dark:hover:bg-red-900/30"
+                    title="Delete project"
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            ))}
+            {projects.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={7} className="h-32">
+                  <Empty className="border-0">
+                    <EmptyHeader>
+                      <EmptyTitle>No projects</EmptyTitle>
+                      <EmptyDescription>No projects found.</EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
       </section>
 
       {/* Delete Confirmation Popover */}

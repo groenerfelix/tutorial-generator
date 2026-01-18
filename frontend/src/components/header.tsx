@@ -2,6 +2,7 @@ import React from "react";
 import { Link, useNavigate } from "react-router-dom"
 
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 
 const Header: React.FC = () => {
     const navigate = useNavigate()
@@ -31,27 +32,27 @@ const Header: React.FC = () => {
                         aria-label="Tutorial Generator logo"
                         className="mr-2 inline-block h-8 w-8 bg-primary"
                         style={{
-                            WebkitMaskImage: "url(/logo.png)",
+                            WebkitMaskImage: "url(images/logo.png)",
                             WebkitMaskRepeat: "no-repeat",
                             WebkitMaskSize: "contain",
                             WebkitMaskPosition: "center",
-                            maskImage: "url(/logo.png)",
+                            maskImage: "url(images/logo.png)",
                             maskRepeat: "no-repeat",
                             maskSize: "contain",
                             maskPosition: "center",
                         }}
                     />
-                    Tutorial Generator
+                    <span className="tracking-tighter">Tutorial Generator</span>
                 </Link>
                 <div className="flex items-center gap-6 text-sm font-medium text-muted-foreground">
                     <Link to="/catalog" className="transition hover:text-foreground">
                         Explore Tutorials
                     </Link>
-                    <span className="h-5 w-px bg-border" aria-hidden="true" />
+                    <Separator orientation="vertical" />
                     <Link to="" onClick={goHowItWorks} className="transition hover:text-foreground">
                         How it works
                     </Link>
-                    <span className="h-5 w-px bg-border" aria-hidden="true" />
+                    <Separator orientation="vertical" />
                     <Button asChild variant="outline">
                         <Link to="/dashboard" className="transition hover:text-foreground">
                             Dashboard

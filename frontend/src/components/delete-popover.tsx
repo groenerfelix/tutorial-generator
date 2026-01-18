@@ -1,8 +1,9 @@
 import { useState, useRef, useEffect } from "react"
-import { X, Loader2, Check } from "lucide-react"
+import { X, Check } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Spinner } from "@/components/ui/spinner"
 import { deleteProject, type DeleteResult } from "@/lib/api"
 
 type DeletePopoverProps = {
@@ -20,34 +21,18 @@ export function DeletePopover({ projectId, projectTitle, onClose, onDeleted }: D
   const popoverRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
 
-  // Focus the input when the popover opens
+  // Show popover and focus input when mounted
   useEffect(() => {
+    popoverRef.current?.showPopover()
     inputRef.current?.focus()
   }, [])
 
-  // Close on click outside
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (popoverRef.current && !popoverRef.current.contains(event.target as Node)) {
-        if (!loading && !success) {
-          onClose()
-        }
-      }
+  // Handle native popover toggle (for light dismiss)
+  function handleToggle(e: React.ToggleEvent<HTMLDivElement>) {
+    if (e.newState === "closed" && !loading && !success) {
+      onClose()
     }
-    document.addEventListener("mousedown", handleClickOutside)
-    return () => document.removeEventListener("mousedown", handleClickOutside)
-  }, [onClose, loading, success])
-
-  // Close on Escape
-  useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape" && !loading && !success) {
-        onClose()
-      }
-    }
-    document.addEventListener("keydown", handleEscape)
-    return () => document.removeEventListener("keydown", handleEscape)
-  }, [onClose, loading, success])
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -76,13 +61,14 @@ export function DeletePopover({ projectId, projectTitle, onClose, onDeleted }: D
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div
-        ref={popoverRef}
-        className="w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-lg"
-      >
-        {/* Header */}
-        <div className="mb-4 flex items-start justify-between">
+    <div
+      ref={popoverRef}
+      popover="auto"
+      onToggle={handleToggle}
+      className="m-auto w-full max-w-sm rounded-lg border border-border bg-card p-6 shadow-lg backdrop:bg-black/50"
+    >
+      {/* Header */}
+      <div className="mb-4 flex items-start justify-between">
           <div>
             <h3 className="text-lg font-semibold">Delete Project</h3>
             <p className="text-sm text-muted-foreground mt-1">
@@ -142,7 +128,7 @@ export function DeletePopover({ projectId, projectTitle, onClose, onDeleted }: D
               >
                 {loading ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Spinner className="h-4 w-4" />
                     Deleting...
                   </>
                 ) : (
@@ -152,7 +138,6 @@ export function DeletePopover({ projectId, projectTitle, onClose, onDeleted }: D
             </div>
           </form>
         )}
-      </div>
     </div>
   )
 }

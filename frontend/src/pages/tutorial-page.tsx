@@ -1,8 +1,12 @@
 import { useParams } from "react-router-dom"
 import { useEffect, useState } from "react"
+import { AlertCircle, AlertTriangle, X } from "lucide-react"
 import { fetchProjectDetails, type ProjectDetails } from "../lib/api"
 import { StepsTracker } from "@/components/steps-tracker"
 import { Button } from "@/components/ui/button"
+import { Spinner } from "@/components/ui/spinner"
+import { Alert, AlertTitle, AlertDescription, AlertAction } from "@/components/ui/alert"
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "@/components/ui/empty"
 
 type PageState = 
     | { type: "loading" }
@@ -84,7 +88,12 @@ export function TutorialPage() {
     }, [id])
 
     if (pageState.type === "loading") {
-        return <div className="p-4">Loading project...</div>
+        return (
+            <div className="flex items-center justify-center min-h-[50vh] gap-3">
+                <Spinner className="h-6 w-6" />
+                <span className="text-muted-foreground">Loading project...</span>
+            </div>
+        )
     }
 
     if (pageState.type === "pending") {
@@ -115,23 +124,32 @@ export function TutorialPage() {
 
     if (pageState.type === "not-found" || !url) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
-                <h1 className="text-4xl font-bold text-muted-foreground">404</h1>
-                <p className="text-muted-foreground">Project not found</p>
-            </div>
+            <Empty className="min-h-[50vh]">
+                <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                        <AlertCircle className="h-6 w-6" />
+                    </EmptyMedia>
+                    <EmptyTitle>404 - Not Found</EmptyTitle>
+                    <EmptyDescription>Project not found</EmptyDescription>
+                </EmptyHeader>
+                <Button asChild variant="outline">
+                    <a href="/">Back to Home</a>
+                </Button>
+            </Empty>
         )
     }
 
     if (pageState.type === "error") {
         return (
-            <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4">
-                <h1 className="text-2xl font-bold text-red-500">Error</h1>
-                <p className="text-red-400">{pageState.message}</p>
-                <a href="/">
-                    <Button className="mt-4" variant={"outline"}>
-                        Back to Home
-                    </Button>
-                </a>
+            <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4 p-8">
+                <Alert variant="destructive" className="max-w-md">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Error</AlertTitle>
+                    <AlertDescription>{pageState.message}</AlertDescription>
+                </Alert>
+                <Button asChild variant="outline">
+                    <a href="/">Back to Home</a>
+                </Button>
             </div>
         )
     }
@@ -141,16 +159,23 @@ export function TutorialPage() {
     return (
         <div className="flex flex-col flex-1">
             {pageState.type === "failure" && showFailureBanner && (
-                <div className="flex justify-center bg-red-950 text-red-500 px-4 py-3 text-center relative gap-2">
-                    <span>This tutorial did not pass our quality assurance checks. You can view it anyways.</span>
-                    <button
-                        onClick={() => setShowFailureBanner(false)}
-                        className="hover:text-red-300 transition-colors cursor-pointer"
-                        aria-label="Dismiss"
-                    >
-                        ✕
-                    </button>
-                </div>
+                <Alert variant="destructive" className="rounded-none border-x-0 border-t-0">
+                    <AlertTriangle className="h-4 w-4" />
+                    <AlertDescription>
+                        This tutorial did not pass our quality assurance checks. You can view it anyways.
+                    </AlertDescription>
+                    <AlertAction>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => setShowFailureBanner(false)}
+                            className="h-6 w-6"
+                            aria-label="Dismiss"
+                        >
+                            <X className="h-4 w-4" />
+                        </Button>
+                    </AlertAction>
+                </Alert>
             )}
             <iframe
                 src={url}

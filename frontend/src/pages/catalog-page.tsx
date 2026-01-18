@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from "react"
+import { Search } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "@/components/ui/empty"
 import { fetchProjects, type Project } from "@/lib/api"
 import { ProjectCard } from "@/components/project-card"
 
@@ -76,7 +78,19 @@ export function CatalogPage() {
 
       <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {filtered.length === 0 ? (
-          <p className="text-muted-foreground col-span-full">No projects found.</p>
+          <div className="col-span-full">
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Search className="h-6 w-6" />
+                </EmptyMedia>
+                <EmptyTitle>No projects found</EmptyTitle>
+                <EmptyDescription>
+                  Try adjusting your search or filters to find what you're looking for.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </div>
         ) : (
           filtered.map((p) => (
             <ProjectCard key={p.project_id ?? p.title} project={p} />
