@@ -1,11 +1,20 @@
 import { useEffect, useState, useMemo } from "react"
 import { Link } from "react-router-dom"
 import { X } from "lucide-react"
+import { Bar, BarChart, XAxis, YAxis, CartesianGrid } from "recharts"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  ChartLegend,
+  ChartLegendContent,
+  type ChartConfig,
+} from "@/components/ui/chart"
 import {
   Table,
   TableHeader,
@@ -44,15 +53,19 @@ function calcStdDev(values: number[]): number {
 }
 
 function StatusBadge({ status }: { status: string }) {
-  const variants: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
-    public: "default",
-    private: "secondary",
-    pending: "outline",
-    failure: "destructive",
-    fatal: "destructive",
+
+  const statusStyles: Record<string, string> = {
+    public: "border-secondary text-secondary",
+    private: "border-primary text-primary",
+    pending: "border-dotted border-muted-foreground text-muted-foreground",
+    failure: "border-destructive text-destructive",
+    fatal: "background-destructive",
   }
+
+  const styleClass = statusStyles[status.toLowerCase()] || ""
+
   return (
-    <Badge variant={variants[status] || "outline"}>
+    <Badge variant={"outline"} className={styleClass}>
       {status}
     </Badge>
   )
@@ -68,99 +81,121 @@ function StatsCard({ title, value, subtitle }: { title: string; value: string | 
   )
 }
 
-function BarChart({ 
+const chartConfigTokens = {
+  input: {
+    label: "Input Tokens",
+    color: "hsl(var(--primary))",
+  },
+  output: {
+    label: "Output Tokens", 
+    color: "hsl(45 93% 47%)",
+  },
+} satisfies ChartConfig
+
+const chartConfigTime = {
+  time: {
+    label: "Time (s)",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig
+
+function StepBarChart({ 
   data, 
-  labelKey, 
-  valueKey, 
-  title,
+  stacked,
   sortBy,
   onSortChange,
-  stacked,
-  inputKey,
-  outputKey,
 }: { 
   data: any[]
-  labelKey: string
-  valueKey: string
-  title: string
-  sortBy?: "name" | "value"
-  onSortChange?: (sort: "name" | "value") => void
-  stacked?: boolean
-  inputKey?: string
-  outputKey?: string
+  stacked: boolean
+  sortBy: "name" | "value"
+  onSortChange: (sort: "name" | "value") => void
 }) {
-  const maxValue = stacked && inputKey && outputKey
-    ? Math.max(...data.map(d => (d[inputKey] || 0) + (d[outputKey] || 0)), 1)
-    : Math.max(...data.map(d => d[valueKey] || 0), 1)
+  const config = stacked ? chartConfigTokens : chartConfigTime
+  
+  // Transform data to use simpler keys for the chart
+  const chartData = data.map(d => ({
+    step: d.step,
+    input: d.mean_input_tokens,
+    output: d.mean_output_tokens,
+    time: d.mean_time,
+  }))
+  
+  // Debug: log chart data to see what we're working with
+  console.log("StepBarChart - stacked:", stacked, "chartData:", chartData)
+  
+  // Test with dummy data to verify chart works
+  const testData = [
+    { step: "Step 1", input: 1000, output: 500, time: 10 },
+    { step: "Step 2", input: 2000, output: 800, time: 15 },
+    { step: "Step 3", input: 1500, output: 600, time: 12 },
+  ]
+  
+  // Use test data for now to verify stacked bars work
+  const displayData = chartData.length > 0 ? chartData : testData
   
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-3">
-          <h3 className="text-sm font-medium text-muted-foreground">{title}</h3>
-          {stacked && (
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-primary/70"></span> Input</span>
-              <span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-yellow-500/70"></span> Output</span>
-            </div>
-          )}
+        <h3 className="text-sm font-medium text-muted-foreground">
+          {stacked ? "Mean Tokens per Step" : "Mean Time per Step (s)"}
+        </h3>
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">Sort by:</span>
+          <ToggleGroup 
+            type="single" 
+            value={sortBy} 
+            onValueChange={(val) => val && onSortChange(val as "name" | "value")}
+            variant="outline"
+            size="sm"
+          >
+            <ToggleGroupItem value="name">Name</ToggleGroupItem>
+            <ToggleGroupItem value="value">Value</ToggleGroupItem>
+          </ToggleGroup>
         </div>
-        {onSortChange && (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">Sort by:</span>
-            <ToggleGroup 
-              type="single" 
-              value={sortBy} 
-              onValueChange={(val) => val && onSortChange(val as "name" | "value")}
-              variant="outline"
-              size="sm"
-            >
-              <ToggleGroupItem value="name">Name</ToggleGroupItem>
-              <ToggleGroupItem value="value">Value</ToggleGroupItem>
-            </ToggleGroup>
-          </div>
-        )}
       </div>
-      <Table>
-        <TableBody>
-          {data.map((item, i) => {
-            const inputVal = stacked && inputKey ? (item[inputKey] || 0) : 0
-            const outputVal = stacked && outputKey ? (item[outputKey] || 0) : 0
-            const totalVal = stacked ? inputVal + outputVal : (item[valueKey] || 0)
-            const inputPct = (inputVal / maxValue) * 100
-            const outputPct = (outputVal / maxValue) * 100
-            const totalPct = (totalVal / maxValue) * 100
-            
-            return (
-              <TableRow key={i} className="border-0">
-                <TableCell className="text-sm text-muted-foreground whitespace-nowrap pr-3 py-1">{item[labelKey]}</TableCell>
-                <TableCell className="w-full py-1">
-                  <div className="h-6 bg-muted rounded overflow-hidden flex">
-                    {stacked && inputKey && outputKey ? (
-                      <>
-                        <div
-                          className="h-full bg-primary/70 transition-all"
-                          style={{ width: `${inputPct}%` }}
-                        />
-                        <div
-                          className="h-full bg-yellow-500/70 transition-all"
-                          style={{ width: `${outputPct}%` }}
-                        />
-                      </>
-                    ) : (
-                      <div
-                        className="h-full bg-primary/70 rounded transition-all"
-                        style={{ width: `${totalPct}%` }}
-                      />
-                    )}
-                  </div>
-                </TableCell>
-                <TableCell className="w-16 text-sm text-right tabular-nums pl-3 py-1">{formatNumber(totalVal)}</TableCell>
-              </TableRow>
-            )
-          })}
-        </TableBody>
-      </Table>
+      <ChartContainer config={config} className="h-[400px] w-full">
+        <BarChart
+          data={displayData}
+          layout="vertical"
+          margin={{ left: 8, right: 48 }}
+        >
+          <CartesianGrid horizontal={false} />
+          <YAxis
+            dataKey="step"
+            type="category"
+            tickLine={false}
+            axisLine={false}
+            width={160}
+            tickFormatter={(value) => value.length > 20 ? value.slice(0, 18) + "…" : value}
+            tick={{ fontSize: 11 }}
+          />
+          <XAxis 
+            type="number" 
+            tickLine={false}
+            axisLine={false}
+            tickFormatter={(value) => formatNumber(value)}
+          />
+          <ChartTooltip
+            cursor={false}
+            content={<ChartTooltipContent indicator="line" />}
+          />
+          {stacked && <ChartLegend content={<ChartLegendContent />} />}
+          <Bar
+            dataKey={stacked ? "input" : "time"}
+            stackId={stacked ? "stack" : undefined}
+            fill={stacked ? "var(--secondary)" : "var(--primary)"}
+            radius={stacked ? [4, 0, 0, 4] : 4}
+          />
+          {stacked && (
+            <Bar
+              dataKey="output"
+              stackId="stack"
+              fill="var(--primary)"
+              radius={[0, 4, 4, 0]}
+            />
+          )}
+        </BarChart>
+      </ChartContainer>
     </div>
   )
 }
@@ -400,16 +435,11 @@ export function DashboardPage() {
           </div>
         </div>
         {stepStats.length > 0 ? (
-          <BarChart
+          <StepBarChart
             data={stepStats.slice(0, 15)}
-            labelKey="step"
-            valueKey={stepMetric === "tokens" ? "mean_tokens" : "mean_time"}
-            title={stepMetric === "tokens" ? "Mean Tokens per Step" : "Mean Time per Step (s)"}
+            stacked={stepMetric === "tokens"}
             sortBy={stepSort}
             onSortChange={setStepSort}
-            stacked={stepMetric === "tokens"}
-            inputKey="mean_input_tokens"
-            outputKey="mean_output_tokens"
           />
         ) : (
           <Empty className="border-0 p-8">
