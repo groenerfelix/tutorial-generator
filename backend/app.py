@@ -23,17 +23,20 @@ DIST_DIR = os.path.join(PROJ_ROOT, "dist")
 
 DB_PATH = os.path.join(BASE_DIR, "projects.db")
 
-# Hardcoded salt and hash for delete password
-# To generate a new hash: hashlib.sha256((SALT + "your_password").encode()).hexdigest()
-DELETE_PASSWORD_SALT = "tutorial_gen_salt_2026"
-DELETE_PASSWORD_HASH = "6b5b267acaa3a92009dd5e1e538330217cf011706590bd15ba9e2f50c9e282f0"  # hash of salt + password
+# Admin password for sensitive actions (increase daily project limit, delete project)
+# To generate a hash: hashlib.sha256((ADMIN_PASSWORD_SALT + "your_password").encode()).hexdigest()
+ADMIN_PASSWORD_SALT = "tutorial_gen_salt_2026"
+ADMIN_PASSWORD_HASH = "6b5b267acaa3a92009dd5e1e538330217cf011706590bd15ba9e2f50c9e282f0"  # replace with a secure hash
 
-def verify_delete_password(password: str) -> bool:
-    """Verify the provided password against the stored hash."""
+PROJECTS_DAILY_LIMIT = 20
+
+def verify_admin_password(password: str) -> bool:
+
+    """Verify provided admin password against configured hash."""
     if not password:
         return False
-    computed_hash = hashlib.sha256((DELETE_PASSWORD_SALT + password).encode()).hexdigest()
-    return computed_hash == DELETE_PASSWORD_HASH
+    computed_hash = hashlib.sha256((ADMIN_PASSWORD_SALT + password).encode()).hexdigest()
+    return computed_hash == ADMIN_PASSWORD_HASH
 
 class GenerateRequest(BaseModel):
     topic: str
@@ -44,6 +47,9 @@ class EditProjectRequest(BaseModel):
     title: str | None = None
     topic: str | None = None
     user_info: str | None = None
+
+class AdjustLimitRequest(BaseModel):
+    amount: int
 
 
 def init_db():
@@ -83,7 +89,6 @@ def list_projects():
 async def lifespan(app: FastAPI):
     # Startup actions
     init_db()
-
     # Set the event loop on the task tracker for thread-safe publishing
     try:
         loop = asyncio.get_running_loop()
@@ -94,14 +99,14 @@ async def lifespan(app: FastAPI):
     yield
 
 # create app with lifespan
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan = lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins = ["*"],
+    allow_credentials = False,
+    allow_methods = ["*"],
+    allow_headers = ["*"],
 )
 
 
@@ -110,7 +115,21 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
     topic:str = req.topic.strip()
     user_info: str = (req.user_info or "").strip()
     if not topic:
-        raise HTTPException(status_code=400, detail="topic is required")
+        raise HTTPException(status_code = 400, detail = "Topic is required")
+
+    # Rate limiting: check today's project count against configured daily limit
+    try:
+        todays_projects = dbmod.get_todays_projects_count()
+    except Exception:
+        raise HTTPException(status_code = 500, detail = "Error checking daily project limit")
+
+    if todays_projects >= PROJECTS_DAILY_LIMIT:
+        # Return detailed payload so frontend can show counts
+        raise HTTPException(status_code = 429, detail = {
+            "message": "Shared free daily project limit reached",
+            "today_count": todays_projects,
+            "limit": PROJECTS_DAILY_LIMIT,
+        })
 
     def _safe_alnum(name: str) -> str:
         s = (name or "").strip()
@@ -127,12 +146,20 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
         i += 1
         project_id = f"{_safe_alnum(topic)}_{i}"
 
-    dbmod.save_project(project_id=project_id, title=topic.title(), topic=topic, user_info=user_info, tagline="Generating project...", user="guest", status="pending")
+    dbmod.save_project(
+        project_id = project_id, 
+        title = topic.title(), 
+        topic = topic, 
+        user_info = user_info, 
+        tagline = "Generating project...", 
+        user = "guest", 
+        status = "pending"
+    )
 
     # start generation in background thread and immediately return
     def _bg_run(topic:str, user_info:str, project_id:str):
         try:
-            result = generator.generate(topic=topic, user_info=user_info, project_id=project_id)
+            result = generator.generate(topic = topic, user_info = user_info, project_id = project_id)
             success = result.get('result', 'failure')
             print(f"Generation finished for project {project_id} with result: {result}")
 
@@ -143,10 +170,26 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
             status = "public" if success == "success" else "failure"
 
             # store project in database
-            dbmod.save_project(project_id=project_id, title=title, topic=topic, user_info=user_info, tagline=tagline, user="guest", status=status)
+            dbmod.save_project(
+                project_id = project_id,
+                title = title, 
+                topic = topic,
+                user_info = user_info, 
+                tagline = tagline, 
+                user = "guest", 
+                status = status
+            )
         except Exception as e:
             # Save project with failure status on error
-            dbmod.save_project(project_id=project_id, title=topic.title(), topic=topic, user_info=user_info, tagline="", user="guest", status="fatal")
+            dbmod.save_project(
+                project_id = project_id, 
+                title = topic.title(), 
+                topic = topic, 
+                user_info = user_info, 
+                tagline = "", 
+                user = "guest",
+                status = "fatal"
+            )
 
     background_tasks.add_task(_bg_run, topic, user_info, project_id)
 
@@ -160,9 +203,17 @@ def mock_generate(background_tasks: BackgroundTasks):
     dbmod.save_project("test_project", "Test Project", "Testing", "User info here", "A sample tagline", "guest", "pending")
     
     def _bg_mock(project_id: str):
-        tracker.run_mock(project_id, duration=30)
+        tracker.run_mock(project_id, duration = 30)
         status = "fatal" if random.random() < 0.1 else "failure" if random.random() < 0.5 else "public"    
-        dbmod.save_project(project_id=project_id, title="Test Project", topic="Testing", user_info="User info here", tagline="A sample tagline", user="guest", status=status)
+        dbmod.save_project(
+            project_id = project_id, 
+            title = "Test Project", 
+            topic = "Testing", 
+            user_info = "User info here", 
+            tagline = "A sample tagline", 
+            user = "guest", 
+            status = status
+        )
     
     background_tasks.add_task(_bg_mock, project_id)
     return {"status": "started", "project_id": project_id}
@@ -177,7 +228,7 @@ def projects():
 def project_iterations(project_id: str):
     p = dbmod.get_project(project_id)
     if not p:
-        raise HTTPException(status_code=404, detail='project not found')
+        raise HTTPException(status_code = 404, detail = 'Project not found')
     rows = dbmod.get_iterations(project_id)
     return {"project_id": project_id, "iterations": rows}
 
@@ -203,15 +254,37 @@ def token_stats_all():
     return {"stats": stats}
 
 
+@app.post('/adjust_projects_limit')
+def adjust_projects_limit(req: AdjustLimitRequest, x_admin_password: str = Header(None)):
+    """Increase the daily projects limit by `amount`. Requires admin password header `X-Admin-Password`."""
+    if not verify_admin_password(x_admin_password or ""):
+        raise HTTPException(status_code = 401, detail = "Invalid admin password")
+    try:
+        global PROJECTS_DAILY_LIMIT
+        PROJECTS_DAILY_LIMIT = max(0, PROJECTS_DAILY_LIMIT + int(req.amount))
+    except Exception as e:
+        raise HTTPException(status_code = 500, detail = str(e))
+    return {"status": "ok", "new_limit": PROJECTS_DAILY_LIMIT}
+
+
 @app.get('/status')
 def get_status():
     """Return system status including today's iteration count and login state."""
     todays_iterations = dbmod.count_todays_iterations()
     # TODO: implement real login state check
     user = "guest"
+    # include projects today and the configured daily projects limit
+    try:
+        todays_projects = dbmod.get_todays_projects_count()
+    except Exception:
+        todays_projects = -1  # indicate error in checking
+    projects_limit = PROJECTS_DAILY_LIMIT
+
     return {
         "todays_iterations": todays_iterations,
-        "user": user
+        "todays_projects": todays_projects,
+        "projects_daily_limit": projects_limit,
+        "user": user,
     }
 
 # background progress tracker (update subscription endpoint)
@@ -219,7 +292,7 @@ def get_status():
 def get_project_status(project_id: str):
     p = dbmod.get_project(project_id)
     if not p:
-        raise HTTPException(status_code=404, detail="project not found")
+        raise HTTPException(status_code = 404, detail = "Project not found")
     return p
 
 
@@ -244,7 +317,7 @@ async def tracking(project_id: str):
             while True:
                 try:
                     # wait for a message, but time out to send keepalive if idle
-                    msg = await asyncio.wait_for(q.get(), timeout=KEEPALIVE_INTERVAL)
+                    msg = await asyncio.wait_for(q.get(), timeout = KEEPALIVE_INTERVAL)
                     msg['now'] = datetime.now(timezone.utc).isoformat()
                     yield f"data: {json.dumps(msg)}\n\n"
                     
@@ -258,7 +331,7 @@ async def tracking(project_id: str):
             # cleanup subscriber
             tracker.unsubscribe(project_id, q)
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(event_generator(), media_type = "text/event-stream")
 
 
 @app.get("/project/{project_id}", response_class=HTMLResponse)
@@ -272,11 +345,11 @@ def project_file(project_id: str):
 
     p = dbmod.get_project(project_id)
     if not p:
-        raise HTTPException(status_code=404, detail="project not found")
+        raise HTTPException(status_code = 404, detail = "Project not found")
 
     index_path = os.path.join(PROJECTS_DIR, f'{project_id}.html')
     if not os.path.exists(index_path):
-        raise HTTPException(status_code=404, detail="project page not found")
+        raise HTTPException(status_code = 404, detail = "Project page not found")
     with open(index_path, 'r', encoding='utf-8') as f:
         return HTMLResponse(f.read())
     
@@ -292,28 +365,28 @@ def delete_project_endpoint(project_id: str, x_delete_password: str = Header(Non
     Returns 200 with a JSON message on success, 401 if password is wrong, or 404 if the project does not exist.
     """
     # Verify password first
-    if not verify_delete_password(x_delete_password or ""):
-        raise HTTPException(status_code=401, detail='Invalid password')
+    if not verify_admin_password(x_delete_password or ""):
+        raise HTTPException(status_code = 401, detail = 'Invalid password')
     
     p = dbmod.get_project(project_id)
     if not p:
-        raise HTTPException(status_code=404, detail='project not found')
+        raise HTTPException(status_code = 404, detail = 'Project not found')
     try:
         deleted = dbmod.delete_project(project_id)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code = 500, detail = str(e))
     if not deleted:
         # project existed according to get_project but delete reported no rows deleted
-        raise HTTPException(status_code=404, detail='project not found')
+        raise HTTPException(status_code = 404, detail = 'Project not found')
     return {"status": "deleted", "project_id": project_id}
 
 
 # Mount tutorials static files
-app.mount("/tutorials", StaticFiles(directory=PROJECTS_DIR, html=True), name="tutorials")
+app.mount("/tutorials", StaticFiles(directory = PROJECTS_DIR, html = True), name = "tutorials")
 
 # Mount static assets (js, css, etc.) from dist
-app.mount("/assets", StaticFiles(directory=os.path.join(DIST_DIR, "assets")), name="assets")
-app.mount("/images", StaticFiles(directory=os.path.join(DIST_DIR, "images")), name="images")
+app.mount("/assets", StaticFiles(directory = os.path.join(DIST_DIR, "assets")), name = "assets")
+app.mount("/images", StaticFiles(directory = os.path.join(DIST_DIR, "images")), name = "images")
 
 # Catch-all route for SPA - serves index.html for any unmatched route
 # This allows React Router to handle client-side routing
@@ -324,8 +397,8 @@ async def serve_spa(full_path: str):
     if os.path.exists(index_path):
         with open(index_path, 'r', encoding='utf-8') as f:
             return HTMLResponse(f.read())
-    raise HTTPException(status_code=404, detail="Path not found")
+    raise HTTPException(status_code = 404, detail = "Path not found")
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host = "0.0.0.0", port = 8000)

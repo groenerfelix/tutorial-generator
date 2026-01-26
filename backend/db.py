@@ -113,6 +113,18 @@ def count_todays_iterations():
     return count
 
 
+def get_todays_projects_count():
+    """Return the count of projects created in the past 24 hours."""
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    now = datetime.now(timezone.utc)
+    yesterday = now - timedelta(days=1)
+    cur.execute("SELECT COUNT(*) FROM Projects WHERE timestamp >= ?", (yesterday.isoformat(),))
+    count = cur.fetchone()[0]
+    conn.close()
+    return count
+
+
 def update_project(project_id: str, title: str | None = None, topic: str | None = None, user_info: str | None = None, tagline: str | None = None, user: str | None = None, status: str | None = None):
     """Update project metadata fields (only non-None fields are updated). Returns True if row existed/updated."""
     if title is None and topic is None and user_info is None and tagline is None and user is None and status is None:
