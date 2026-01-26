@@ -28,7 +28,23 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
     setLoading(false)
 
     if (!res.ok) {
-      // try to show a helpful message from backend
+      // rate-limit special handling
+      if (res.status === 429) {
+        const detail = res.data?.detail ?? res.data
+        // detail may be an object with message, today_count and limit
+        if (detail && typeof detail === "object") {
+          const msg = detail.message ?? "Daily project limit reached"
+          const cnt = detail.today_count ?? detail.todayCount ?? detail.today_projects ?? null
+          const lim = detail.limit ?? detail.projects_daily_limit ?? null
+          console.log(`${msg} (${cnt}/${lim})`)
+          setError(msg)
+        } else {
+          setError("Daily project limit reached")
+        }
+        return
+      }
+
+      // try to show a helpful message from backend for other errors
       const backendMsg = res.data?.detail ?? res.data?.message ?? JSON.stringify(res.data)
       setError(`Request failed (${res.status}): ${backendMsg}`)
       return

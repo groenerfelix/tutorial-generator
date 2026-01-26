@@ -24,11 +24,11 @@ export function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col">
       {/* Hero Section */}
-      <section className="relative flex min-h-[75vh] flex-col items-center justify-center overflow-hidden px-4 py-24 text-center">
+      <section className="relative flex min-h-[50vh] flex-col items-center justify-center px-4 my-24 text-center">
         {/* Background Logo */}
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div
-            className="h-[75vh] w-[75vh] bg-primary opacity-[0.025]"
+            className="h-[50vh] w-[50vh] bg-primary opacity-[0.025]"
             style={{
               maskImage: "url(images/logo.png)",
               maskRepeat: "no-repeat",

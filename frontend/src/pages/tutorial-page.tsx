@@ -159,7 +159,7 @@ export function TutorialPage() {
     return (
         <div className="flex flex-col flex-1">
             {pageState.type === "failure" && showFailureBanner && (
-                <Alert variant="destructive" className="rounded-none border-x-0 border-t-0">
+                <Alert variant="destructive" className="rounded-none border-x-0 border-t-0 flex justify-center">
                     <AlertTriangle className="h-4 w-4" />
                     <AlertDescription>
                         This tutorial did not pass our quality assurance checks. You can view it anyways.

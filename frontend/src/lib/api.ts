@@ -58,6 +58,8 @@ export async function fetchProject(project_id: string): Promise<{ ok: boolean; s
 
 export type Status = {
   todays_iterations: number
+  todays_projects?: number
+  projects_daily_limit?: number
   user: string
 }
 
@@ -68,6 +70,25 @@ export async function fetchStatus(): Promise<Status> {
   }
   const data = await res.json()
   return data as Status
+}
+
+
+export async function increaseProjectsLimit(amount: number, adminPassword: string): Promise<{ ok: boolean; status: number; data: any }> {
+  try {
+    const res = await fetch(`${BASE_URL}/adjust_projects_limit`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Admin-Password": adminPassword,
+      },
+      body: JSON.stringify({ amount }),
+    })
+    const data = await res.json().catch(() => null)
+    if (!res.ok) return { ok: false, status: res.status, data }
+    return { ok: true, status: res.status, data }
+  } catch (err) {
+    return { ok: false, status: 0, data: { message: String(err) } }
+  }
 }
 
 

@@ -28,9 +28,11 @@ import { DeletePopover } from "@/components/delete-popover"
 import {
   fetchProjectsSummary,
   fetchAllIterations,
+  fetchStatus,
   type ProjectSummary,
   type Iteration,
 } from "@/lib/api"
+import { IncreaseLimitPopover } from "@/components/increase-limit-popover"
 
 function formatDuration(seconds: number): string {
   if (seconds < 60) return `${seconds.toFixed(1)}s`
@@ -71,12 +73,12 @@ function StatusBadge({ status }: { status: string }) {
   )
 }
 
-function StatsCard({ title, value, subtitle }: { title: string; value: string | number; subtitle?: string }) {
+function StatsCard({ title, value, subtitle, variant }: { title: string; value: string | number; subtitle?: string; variant?: "default" | "primary" }) {
   return (
-    <article className="space-y-2 rounded-lg border border-border bg-card p-6 shadow-xs">
-      <p className="text-sm text-muted-foreground">{title}</p>
-      <p className="text-3xl font-semibold tracking-tight">{value}</p>
-      {subtitle && <p className="text-xs text-muted-foreground">{subtitle}</p>}
+    <article className={`space-y-2 rounded-lg border p-6 shadow-xs ${variant === "primary" ? "bg-muted border-primary border-2" : "bg-card border-border"}`}>
+      <p className={`text-sm ${variant === "primary" ? "text-foreground" : "text-muted-foreground"}`}>{title}</p>
+      <p className={`text-3xl font-semibold tracking-tight ${variant === "primary" ? "text-primary" : ""}`}>{value}</p>
+      {subtitle && <p className={`text-xs ${variant === "primary" ? "text-foreground" : "text-muted-foreground"}`}>{subtitle}</p>}
     </article>
   )
 }
@@ -119,9 +121,7 @@ function StepBarChart({
     output: d.mean_output_tokens,
     time: d.mean_time,
   }))
-  
-  // Debug: log chart data to see what we're working with
-  console.log("StepBarChart - stacked:", stacked, "chartData:", chartData)
+
   
   // Test with dummy data to verify chart works
   const testData = [
@@ -212,16 +212,23 @@ export function DashboardPage() {
   
   // Delete popover state
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null)
+  // Limit state
+  const [todaysProjects, setTodaysProjects] = useState<number | null>(null)
+  const [projectsLimit, setProjectsLimit] = useState<number | null>(null)
+  const [showIncreasePopover, setShowIncreasePopover] = useState(false)
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [projectsData, iterationsData] = await Promise.all([
+        const [projectsData, iterationsData, statusData] = await Promise.all([
           fetchProjectsSummary(),
           fetchAllIterations(),
+          fetchStatus(),
         ])
         setProjects(projectsData)
         setIterations(iterationsData.iterations)
+        setTodaysProjects(statusData.todays_projects ?? null)
+        setProjectsLimit(statusData.projects_daily_limit ?? null)
       } catch (err) {
         setError(String(err))
       } finally {
@@ -241,10 +248,6 @@ export function DashboardPage() {
     return iterations.reduce((sum, it) => {
       return sum + (it.input_tokens || 0) + (it.output_tokens || 0) + (it.reasoning_tokens || 0)
     }, 0)
-  }, [iterations])
-
-  const totalTime = useMemo(() => {
-    return iterations.reduce((sum, it) => sum + (it.time_taken || 0), 0)
   }, [iterations])
 
   // Group iterations by step for chart
@@ -363,13 +366,13 @@ export function DashboardPage() {
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Admin Dashboard</h1>
           <p className="text-muted-foreground">Check out the stats and insights behind the scenes</p>
         </div>
+        <Button onClick={() => setShowIncreasePopover(true)}>Increase daily limit</Button>
       </section>
-
       {/* Summary Cards */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatsCard title="Generation Steps" value={last24hIterations.length} subtitle={`in the past 24 hours`} />
-        <StatsCard title="Total Steps" value={iterations.length} />
-        <StatsCard title="Total Tokens" value={formatNumber(totalTokens)} subtitle={`in ${formatDuration(totalTime)} generation time`} />
+        <StatsCard title="New Projects" value={todaysProjects ?? "—"} subtitle={projectsLimit ? `with a daily limit of ${projectsLimit}` : `in the past 24 hours`} variant="primary" />
+        <StatsCard title="Total Tokens" value={formatNumber(totalTokens)} subtitle={`in ${iterations.length} steps`} />
       </section>
 
       {/* Agent Stats */}
@@ -494,7 +497,7 @@ export function DashboardPage() {
                     variant="ghost"
                     size="icon"
                     onClick={() => handleDeleteClick(project.project_id, project.title)}
-                    className="text-red-500 hover:bg-red-100 hover:text-red-700 dark:hover:bg-red-900/30"
+                    className="text-destructive/30 hover:text-destructive"
                     title="Delete project"
                   >
                     <X className="h-4 w-4" />
@@ -525,6 +528,13 @@ export function DashboardPage() {
           projectTitle={deleteTarget.title}
           onClose={handleDeleteClose}
           onDeleted={handleDeleted}
+        />
+      )}
+
+      {showIncreasePopover && (
+        <IncreaseLimitPopover
+          onClose={() => setShowIncreasePopover(false)}
+          onIncreased={(newLimit) => setProjectsLimit(newLimit)}
         />
       )}
     </div>
