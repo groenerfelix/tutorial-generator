@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useEffect, useRef } from "react"
 import { useNavigate } from "react-router-dom"
 import { Sparkles, AlertCircle } from "lucide-react"
 
@@ -16,6 +16,39 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
+
+  const suggestions = [
+    "SQL Injections",
+    "Database Normalization",
+    "Color Theory",
+    "Imaginary Numbers",
+    "Logic Operators",
+    "Binary Arithmetic",
+    "Morse Code",
+  ]
+
+  const [suggestIdx, setSuggestIdx] = useState(0)
+  const [suggestVisible, setSuggestVisible] = useState(true)
+  const [focused, setFocused] = useState(false)
+
+  const intervalRef = useRef<number | null>(null)
+  const timeoutRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    // cycle suggestions every 3s with a small crossfade
+    intervalRef.current = window.setInterval(() => {
+      setSuggestVisible(false)
+      timeoutRef.current = window.setTimeout(() => {
+        setSuggestIdx((i) => (i + 1) % suggestions.length)
+        setSuggestVisible(true)
+      }, 300)
+    }, 3000)
+
+    return () => {
+      if (intervalRef.current) clearInterval(intervalRef.current)
+      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+    }
+  }, [])
 
   async function onGenerate() {
     setError(null)
@@ -62,15 +95,36 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
   return (
     <div className="w-full max-w-lg mt-8 space-y-4">
       <Field>
-        <FieldLabel className="sr-only">Topic</FieldLabel>
+        <FieldLabel className="sr-only">Tutorial Topic</FieldLabel>
         <FieldContent>
-          <Input
-            type="text"
-            placeholder="Start by entering a topic like 'React hooks'..."
-            className="h-12 text-lg border-primary focus-visible:ring-primary"
-            value={topic}
-            onChange={(e) => setTopic(e.target.value)}
-          />
+          <div className="relative">
+            <Input
+              type="text"
+              placeholder=""
+              className="h-12 text-lg border-primary focus-visible:ring-primary"
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+            />
+
+            {/* animated suggestion overlay: static prefix + rotating topic */}
+            {!topic && !focused && (
+              <span
+                aria-hidden="true"
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none flex items-center"
+              >
+                <span className="">Start by typing a topic like...</span>
+                <span
+                  className={`inline-block ml-2 transition-all duration-300 ease-in-out text-primary ${
+                    suggestVisible ? "opacity-100 translate-x-0" : "opacity-0 translate-x-2"
+                  }`}
+                >
+                  {suggestions[suggestIdx]}
+                </span>
+              </span>
+            )}
+          </div>
         </FieldContent>
       </Field>
 
