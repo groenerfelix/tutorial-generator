@@ -28,6 +28,7 @@ Create a static single-page, self-contained, interactive website that teaches or
     - Name DOM elements clearly (e.g., `id="step2Output"`).
     - Prefer vanilla JS; avoid external frameworks unless lightweight or crucial (e.g., QRCode.js, Chart.js). We currently cannot render LaTeX.
     - Never link to other pages, neither internal nor external.
+    - Never use `alert()` or similar popovers that might confuse users.
     - Do not add any headers, footers, menus, or navigation.
     - Keep state in memory (no backend, no frameworks).
 
@@ -36,7 +37,7 @@ Create a static single-page, self-contained, interactive website that teaches or
 
 Design the static page with exceptional attention to visual details. But keep it simple; focus on content and interactivity.
 
-- Create a single-column blog-style post. Differentiate steps with subtle borders.
+- Create a single-column blog-style post. Differentiate steps with subtle borders. Make sure the page never exceeds the screen width.
 - Ensure contiguity by placing text explanations next to visuals they describe. Use positioning and color to singal and emphasize relationships. For example, showing the real-time numeric output beside the equation that produced it demonstrates contiguity and coherence.
 - Use the minimal dark theme provided in the html template. 
     - Use colors sparringly, only to highlight key elements or show relations (e.g., same color for the last 4 bytes in the binary and hex representation of a number)!

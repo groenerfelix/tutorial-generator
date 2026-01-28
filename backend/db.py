@@ -4,7 +4,9 @@ from datetime import datetime, timezone, timedelta
 import statistics
 
 BASE_DIR = os.path.dirname(__file__)
-DB_PATH = os.path.join(BASE_DIR, "projects.db")
+PROJ_ROOT = os.path.abspath(os.path.join(BASE_DIR, ".."))
+PROJECTS_DIR = os.path.join(PROJ_ROOT, "tutorials")
+DB_PATH = os.path.join(PROJECTS_DIR, "projects.db")
 
 # # Project status values
 # pending: being generated

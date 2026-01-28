@@ -99,14 +99,14 @@ export function TutorialPage() {
     if (pageState.type === "pending") {
         return (
             <div className="p-8 flex flex-col items-center justify-center min-h-[50vh]">
-                    <h1 className="text-4xl font-bold mb-2 mt-16 pt-16 pb-8">Generating Tutorial</h1>
-                    <p className="mb-4">
-                        Your project <span className="font-semibold text-primary">{title ?? id}</span> is being generated...
-                    </p>
-                    
-                    <p className="text-sm mb-6 text-muted-foreground">
-                        This can take a few minutes. You can leave this page and come back later to check the status.
-                    </p>
+                <h1 className="text-4xl font-bold mb-2 mt-16 pt-16 pb-8">Generating Tutorial</h1>
+                <p className="mb-4">
+                    Your project <span className="font-semibold text-primary">{title ?? id}</span> is being generated...
+                </p>
+                
+                <p className="text-sm mb-6 text-muted-foreground">
+                    This can take a few minutes. You can leave this page and come back later to check the status.
+                </p>
                 <div className="border border-light max-w-xl w-full rounded-xl px-6 py-3 m-6">
                     <StepsTracker 
                         projectId={id!} 
@@ -157,7 +157,7 @@ export function TutorialPage() {
     
 
     return (
-        <div className="flex flex-col flex-1">
+        <div className="flex flex-col flex-1 max-w-screen p-0 m-0">
             {pageState.type === "failure" && showFailureBanner && (
                 <Alert variant="destructive" className="rounded-none border-x-0 border-t-0 flex justify-center">
                     <AlertTriangle className="h-4 w-4" />

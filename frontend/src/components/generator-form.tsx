@@ -112,7 +112,7 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
             {!topic && !focused && (
               <span
                 aria-hidden="true"
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none flex items-center"
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none flex items-center"
               >
                 <span className="">Start by typing a topic like...</span>
                 <span
