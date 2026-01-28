@@ -9,9 +9,9 @@ import { TutorialPage } from "@/pages/tutorial-page"
 
 export function App() {
     return (
-        <div className="dark h-screen flex flex-col bg-background text-foreground select-none scroll-smooth">
+        <div className="dark h-screen w-screen max-w-screen flex flex-col bg-background text-foreground select-none scroll-smooth">
             <Header />
-            <main className="flex-1 flex flex-col overflow-auto">
+            <main className="flex-1 flex flex-col overflow-y-auto overflow-x-hidden">
                 <Routes>
                     <Route path="/" element={<LandingPage />} />
                     <Route path="/dashboard" element={<DashboardPage />} />

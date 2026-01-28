@@ -35,3 +35,4 @@ Plan.md
 test*
 venv/
 playwright/
+backup/

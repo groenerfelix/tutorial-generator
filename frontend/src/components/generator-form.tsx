@@ -66,7 +66,7 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
         <FieldContent>
           <Input
             type="text"
-            placeholder="Start by entering a topic..."
+            placeholder="Start by entering a topic like 'React hooks'..."
             className="h-12 text-lg border-primary focus-visible:ring-primary"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
@@ -89,7 +89,7 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
               value={userInfo}
               onChange={(e) => setUserInfo(e.target.value)}
             />
-            <FieldDescription>This will take a couple of minutes.</FieldDescription>
+            <FieldDescription className="text-center">This will take a couple of minutes.</FieldDescription>
           </FieldContent>
         </Field>
 

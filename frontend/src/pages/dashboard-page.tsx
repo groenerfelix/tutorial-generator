@@ -75,7 +75,7 @@ function StatusBadge({ status }: { status: string }) {
 
 function StatsCard({ title, value, subtitle, variant }: { title: string; value: string | number; subtitle?: string; variant?: "default" | "primary" }) {
   return (
-    <article className={`space-y-2 rounded-lg border p-6 shadow-xs ${variant === "primary" ? "bg-muted border-primary border-2" : "bg-card border-border"}`}>
+    <article className={`space-y-2 rounded-lg border p-6 shadow-xs text-center ${variant === "primary" ? "bg-muted border-primary border-2" : "bg-card border-border"}`}>
       <p className={`text-sm ${variant === "primary" ? "text-foreground" : "text-muted-foreground"}`}>{title}</p>
       <p className={`text-3xl font-semibold tracking-tight ${variant === "primary" ? "text-primary" : ""}`}>{value}</p>
       {subtitle && <p className={`text-xs ${variant === "primary" ? "text-foreground" : "text-muted-foreground"}`}>{subtitle}</p>}
@@ -157,7 +157,7 @@ function StepBarChart({
         <BarChart
           data={displayData}
           layout="vertical"
-          margin={{ left: 8, right: 48 }}
+          // margin={{ left: 8, right: 48 }}
         >
           <CartesianGrid horizontal={false} />
           <YAxis
@@ -334,32 +334,32 @@ export function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto flex max-w-7xl flex-col gap-10 px-6 py-16">
-        <div className="space-y-2">
+      <div className="mx-auto flex max-w-screen flex-col gap-10 px-6 py-16">
+        <div className="space-y-2 max-w-full">
           <Skeleton className="h-10 w-64" />
           <Skeleton className="h-5 w-96" />
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-32 rounded-lg" />
+            <Skeleton key={i} className="h-32 rounded-lg w-full" />
           ))}
         </div>
-        <Skeleton className="h-64 rounded-lg" />
-        <Skeleton className="h-96 rounded-lg" />
+        <Skeleton className="h-64 rounded-lg w-full" />
+        <Skeleton className="h-96 rounded-lg w-full" />
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="mx-auto flex max-w-7xl flex-col gap-10 px-6 py-16">
+      <div className="mx-auto w-full max-w-screen-xl flex flex-col gap-10 px-6 py-16">
         <p className="text-destructive">Error: {error}</p>
       </div>
     )
   }
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col gap-10 px-6 py-16">
+    <div className="mx-auto flex max-w-screen flex-col gap-10 px-6 py-16">
       {/* Header */}
       <section className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div className="space-y-2">
@@ -376,9 +376,12 @@ export function DashboardPage() {
       </section>
 
       {/* Agent Stats */}
-      <section className="grid gap-6">
-        <div className="rounded-lg border border-border bg-card p-6 shadow-xs">
-          <h2 className="mb-4 text-lg font-semibold">Agent Token Stats</h2>
+      {/* <section className="grid gap-6">
+        <div className="rounded-lg border border-border bg-card p-6 shadow-xs max-w-screen">
+          <h2 className="mb-4 text-lg font-semibold">Agent Token Stats</h2> */}
+        <section className="rounded-lg border border-border bg-card p-6 shadow-xs">
+          <h2 className="text-lg font-semibold">Agent Token Stats</h2>
+          <div>
           {detailedAgentStats.length > 0 ? (
             <Table>
               <TableHeader>

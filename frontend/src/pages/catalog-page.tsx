@@ -59,7 +59,7 @@ export function CatalogPage() {
         <p className="text-muted-foreground">Look through previously generated tutorials.</p>
       </header>
 
-      <section className="flex w-full items-center gap-4">
+      <section className="flex w-full items-center gap-4 flex-col sm:flex-row">
         <div className="w-full max-w-md">
           <Input value={query} onChange={(e) => setQuery(e.currentTarget.value)} placeholder="Search tutorials" autoComplete="off" />
         </div>
