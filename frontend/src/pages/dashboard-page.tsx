@@ -6,6 +6,8 @@ import { Bar, BarChart, XAxis, YAxis, CartesianGrid } from "recharts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Card, CardTitle } from "@/components/ui/card"
+
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
   ChartContainer,
@@ -79,6 +81,16 @@ function StatsCard({ title, value, subtitle, variant }: { title: string; value: 
       <p className={`text-sm ${variant === "primary" ? "text-foreground" : "text-muted-foreground"}`}>{title}</p>
       <p className={`text-3xl font-semibold tracking-tight ${variant === "primary" ? "text-primary" : ""}`}>{value}</p>
       {subtitle && <p className={`text-xs ${variant === "primary" ? "text-foreground" : "text-muted-foreground"}`}>{subtitle}</p>}
+    </article>
+  )
+}
+
+function StatsCardSkeleton() {
+  return (
+    <article className={`space-y-2 rounded-lg border p-6 shadow-xs text-center bg-card border-border`}>
+      <Skeleton className={`h-[1rem] w-[80%] mx-auto my-2`} />
+      <Skeleton className={`h-[1.875rem] w-[30%] mx-auto my-2`} />
+      <Skeleton className={`h-[0.75rem] w-[80%] mx-auto my-2`} />
     </article>
   )
 }
@@ -332,31 +344,8 @@ export function DashboardPage() {
     setProjects(prev => prev.filter(p => p.project_id !== projectId))
   }
 
-  if (loading) {
-    return (
-      <div className="mx-auto flex max-w-screen flex-col gap-10 px-6 py-16">
-        <div className="space-y-2 max-w-full">
-          <Skeleton className="h-10 w-64" />
-          <Skeleton className="h-5 w-96" />
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-32 rounded-lg w-full" />
-          ))}
-        </div>
-        <Skeleton className="h-64 rounded-lg w-full" />
-        <Skeleton className="h-96 rounded-lg w-full" />
-      </div>
-    )
-  }
 
-  if (error) {
-    return (
-      <div className="mx-auto w-full max-w-screen-xl flex flex-col gap-10 px-6 py-16">
-        <p className="text-destructive">Error: {error}</p>
-      </div>
-    )
-  }
+ 
 
   return (
     <div className="mx-auto flex max-w-screen flex-col gap-10 px-6 py-16">
@@ -368,21 +357,35 @@ export function DashboardPage() {
         </div>
         <Button onClick={() => setShowIncreasePopover(true)}>Increase daily limit</Button>
       </section>
+
+      {error && (
+        <Card className="w-full text-center py-2 text-destructive gap-2 border border-destructive">
+          <CardTitle className="text-xl font-bold ">Error:</CardTitle>
+          <p className="text-destructive py-2">{error}</p>
+        </Card>
+      )
+  }
+
+
       {/* Summary Cards */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StatsCard title="Generation Steps" value={last24hIterations.length} subtitle={`in the past 24 hours`} />
-        <StatsCard title="New Projects" value={todaysProjects ?? "—"} subtitle={projectsLimit ? `with a daily limit of ${projectsLimit}` : `in the past 24 hours`} variant="primary" />
-        <StatsCard title="Total Tokens" value={formatNumber(totalTokens)} subtitle={`in ${iterations.length} steps`} />
-      </section>
+      {loading ? (
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <StatsCardSkeleton key={i} />
+          ))}
+        </section>
+      ) : (
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <StatsCard title="Generation Steps" value={last24hIterations.length} subtitle={`in the past 24 hours`} />
+          <StatsCard title="New Projects" value={todaysProjects ?? "—"} subtitle={projectsLimit ? `with a daily limit of ${projectsLimit}` : `in the past 24 hours`} variant="primary" />
+          <StatsCard title="Total Tokens" value={formatNumber(totalTokens)} subtitle={`in ${iterations.length} steps`} />
+        </section>
+      )}
 
       {/* Agent Stats */}
-      {/* <section className="grid gap-6">
-        <div className="rounded-lg border border-border bg-card p-6 shadow-xs max-w-screen">
-          <h2 className="mb-4 text-lg font-semibold">Agent Token Stats</h2> */}
         <section className="rounded-lg border border-border bg-card p-6 shadow-xs">
           <h2 className="text-lg font-semibold">Agent Token Stats</h2>
           <div>
-          {detailedAgentStats.length > 0 ? (
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
@@ -396,27 +399,44 @@ export function DashboardPage() {
                 </TableRow>
               </TableHeader>
               <TableBody className="text-muted-foreground">
-                {detailedAgentStats.map(stat => (
-                  <TableRow key={stat.agent}>
-                    <TableCell className="font-medium text-foreground">{stat.agent.replace(/_/g, " ")}</TableCell>
-                    <TableCell className="text-center tabular-nums">{stat.count}</TableCell>
-                    <TableCell className="text-center tabular-nums">{formatNumber(stat.mean_input)}</TableCell>
-                    <TableCell className="text-center tabular-nums">{formatNumber(stat.mean_output)}</TableCell>
-                    <TableCell className="text-center tabular-nums">±{formatNumber(stat.std_tokens)}</TableCell>
-                    <TableCell className="text-center tabular-nums">{formatDuration(stat.mean_time)}</TableCell>
-                    <TableCell className="text-center tabular-nums">±{formatDuration(stat.std_time)}</TableCell>
-                  </TableRow>
+            {detailedAgentStats.length > 0 ? (
+                  detailedAgentStats.map(stat => (
+                    <TableRow key={stat.agent}>
+                      <TableCell className="font-medium text-foreground">{stat.agent.replace(/_/g, " ")}</TableCell>
+                      <TableCell className="text-center tabular-nums">{stat.count}</TableCell>
+                      <TableCell className="text-center tabular-nums">{formatNumber(stat.mean_input)}</TableCell>
+                      <TableCell className="text-center tabular-nums">{formatNumber(stat.mean_output)}</TableCell>
+                      <TableCell className="text-center tabular-nums">±{formatNumber(stat.std_tokens)}</TableCell>
+                      <TableCell className="text-center tabular-nums">{formatDuration(stat.mean_time)}</TableCell>
+                      <TableCell className="text-center tabular-nums">±{formatDuration(stat.std_time)}</TableCell>
+                    </TableRow>
+                  ))
+            ) : (
+              loading ? (
+              <>
+                  {[1, 2, 3].map((i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={7} className="py-4">
+                        <Skeleton className="h-4 w-full" />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </>
+              ) : (
+                  // loading completed but no projects returned
+                <TableRow>
+                  <TableCell colSpan={7} className="h-32">
+                    <Empty className="border-0 p-8">
+                      <EmptyHeader>
+                        <EmptyTitle>No agent stats</EmptyTitle>
+                        <EmptyDescription>No agent stats available yet.</EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  </TableCell>
+                </TableRow>
                 ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <Empty className="border-0 p-8">
-              <EmptyHeader>
-                <EmptyTitle>No agent stats</EmptyTitle>
-                <EmptyDescription>No agent stats available yet.</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          )}
+            </TableBody>
+          </Table>
         </div>
       </section>
 
@@ -448,13 +468,17 @@ export function DashboardPage() {
             onSortChange={setStepSort}
           />
         ) : (
-          <Empty className="border-0 p-8">
-            <EmptyHeader>
-              <EmptyTitle>No step data</EmptyTitle>
-              <EmptyDescription>No step data available yet.</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
+          loading ? (
+              <Skeleton className="h-32 w-full" />
+            ) : (
+            // loading completed but no projects returned
+            <Empty className="border-0 p-8">
+              <EmptyHeader>
+                <EmptyTitle>No step data</EmptyTitle>
+                <EmptyDescription>No step data available yet.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+        ))}
       </section>
 
       {/* Projects Table */}
@@ -509,16 +533,29 @@ export function DashboardPage() {
               </TableRow>
             ))}
             {projects.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={7} className="h-32">
-                  <Empty className="border-0">
-                    <EmptyHeader>
-                      <EmptyTitle>No projects</EmptyTitle>
-                      <EmptyDescription>No projects found.</EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
-                </TableCell>
-              </TableRow>
+              loading ? (
+                <>
+                  {[1, 2, 3].map((i) => (
+                    <TableRow key={i}>
+                      <TableCell colSpan={7} className="py-4">
+                        <Skeleton className="h-4 w-full" />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </>
+              ) : (
+                // loading completed but no projects returned
+                <TableRow>
+                  <TableCell colSpan={7} className="h-32">
+                    <Empty className="border-0">
+                      <EmptyHeader>
+                        <EmptyTitle>No projects</EmptyTitle>
+                        <EmptyDescription>No projects found.</EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  </TableCell>
+                </TableRow>
+              )
             )}
           </TableBody>
         </Table>
