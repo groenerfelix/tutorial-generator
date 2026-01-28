@@ -23,7 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 
-
+# Project-specific ignores
 tutorials/*
 temp/*
 /.venv
@@ -36,3 +36,4 @@ test*
 venv/
 playwright/
 backup/
+*.sh
