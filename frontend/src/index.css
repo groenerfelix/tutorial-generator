@@ -125,3 +125,8 @@
 html, body, #root {
     height: 100%;
 }
+
+strong {
+    font-weight: 600;
+    color: var(--primary)
+}

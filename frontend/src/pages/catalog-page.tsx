@@ -76,7 +76,7 @@ export function CatalogPage() {
         </div>
       </section>
 
-      <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 pb-16">
         {filtered.length === 0 ? (
           <div className="col-span-full">
             <Empty>

@@ -51,7 +51,7 @@ const Header: React.FC = () => {
                     </Link>
                     <Separator orientation="vertical" />
                     <Link to="" onClick={goHowItWorks} className="transition hover:text-foreground">
-                        How it works
+                        About
                     </Link>
                     <Separator orientation="vertical" />
                     <Button asChild variant="outline">

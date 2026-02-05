@@ -2,6 +2,10 @@
 
 A demo project that shows an LLM-driven workflow for generating static, interactive learning websites from a single topic prompt.
 
+> [!Note]
+> **Check out the associated, peer-reviewed publication:**
+> Gröner, F., Verma, A., & Bronowitz, J. (2026). Automatically Generating Interactive Learning Experiences with an LLM-Driven Agentic Pipeline. *In Proceedings of the Learning Engineering Research Network Convening (LERN 2026): From Insights to Implementation, Learning Engineering in Action.* [https://doi.org/10.59668/2551.25387](https://doi.org/10.59668/2551.25387)
+
 ## Motivation
 
 This project was founded on the assumption that interactive learning experiences can be more effective than purely textual learning. The learner is more engaged and processes the information on a deeper level. We hypothesize that, for certain topic domains, our solution of interactive learning exeperiences is more effective than mere texts with visualizations, tutorial videos, and even talking to ChatGPT. 
@@ -63,13 +67,13 @@ Prerequisites:
 
 **Routes**
 - landing page at `/`
-- access a generated static page via `/open/{project_id}`
-- list of projects and some usage data at `/dashboard`
+- access a generated static page via `/tutorial/{project_id}`
+- list of projects, usage data overview, and some admin actions at `/dashboard`
 
 
 ## Limitations and Learnings
 
-- Currently there is no user authentication or rate-limiting.
+- Currently there is no user authentication or user-specific rate-limiting.
 - We are using the Gemini free tier which is highly unreliable and often unavailable.
 - In our extensive testing and prompt engineering, GPT-5-mini never produced satisfying results. On the other hand, Gemini 2.5 Flash produced very good results with much less prompting already. The extensive prompts are mostly to enhance robustness, integrate pedagogic theory, and ensure consistency.
 - Both Gemini and GPT-5 frequently fail to spot obvious UI issues such as layout overflows or wrong text color (no contrast)
