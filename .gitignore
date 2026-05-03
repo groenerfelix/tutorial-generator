@@ -38,3 +38,4 @@ venv/
 playwright/
 backup/
 *.sh
+.env

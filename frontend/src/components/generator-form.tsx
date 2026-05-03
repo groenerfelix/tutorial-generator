@@ -138,12 +138,12 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
           <FieldContent>
             <Textarea
               placeholder="(Optional) Add additional information about yourself such as goals, interests, education"
-              className="min-h-[120px] text-base resize-none"
+              className="min-h-30 text-base resize-none"
               disabled={!topic}
               value={userInfo}
               onChange={(e) => setUserInfo(e.target.value)}
             />
-            <FieldDescription className="text-center">This will take a couple of minutes.</FieldDescription>
+            <FieldDescription className="text-center">This will take a couple of minutes. Your project will be public!</FieldDescription>
           </FieldContent>
         </Field>
 

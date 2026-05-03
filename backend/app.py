@@ -15,6 +15,11 @@ import json
 import os
 import re
 
+if not os.getenv("ADMIN_PASSWORD_HASH"):
+    from dotenv import load_dotenv
+    load_dotenv()
+
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJ_ROOT = os.path.abspath(os.path.join(BASE_DIR, ".."))
 PROJECTS_DIR = os.path.join(PROJ_ROOT, "tutorials")
@@ -23,20 +28,15 @@ DIST_DIR = os.path.join(PROJ_ROOT, "dist")
 
 DB_PATH = os.path.join(BASE_DIR, "projects.db")
 
-# Admin password for sensitive actions (increase daily project limit, delete project)
-# To generate a hash: hashlib.sha256((ADMIN_PASSWORD_SALT + "your_password").encode()).hexdigest()
-ADMIN_PASSWORD_SALT = "tutorial_gen_salt_2026"
-ADMIN_PASSWORD_HASH = "6b5b267acaa3a92009dd5e1e538330217cf011706590bd15ba9e2f50c9e282f0"  # replace with a secure hash
-
-PROJECTS_DAILY_LIMIT = 20
+PROJECTS_DAILY_LIMIT = os.getenv("PROJECTS_DAILY_LIMIT")
 
 def verify_admin_password(password: str) -> bool:
 
     """Verify provided admin password against configured hash."""
     if not password:
         return False
-    computed_hash = hashlib.sha256((ADMIN_PASSWORD_SALT + password).encode()).hexdigest()
-    return computed_hash == ADMIN_PASSWORD_HASH
+    computed_hash = hashlib.sha256((os.getenv("ADMIN_PASSWORD_SALT") + password).encode()).hexdigest()
+    return computed_hash == os.getenv("ADMIN_PASSWORD_HASH")
 
 class GenerateRequest(BaseModel):
     topic: str
@@ -60,29 +60,6 @@ def list_projects():
     # TODO: add filters for user, visibility, status etc
     rows = dbmod.list_projects()
     return rows
-    out = []
-    for r in rows:
-        rr = dict(r)
-        folder = None
-        # Prefer an explicit stored path if present; otherwise, fall back to PROJECTS_DIR/<project_id>
-        try:
-            ppath = r.get('path') if isinstance(r.get('path'), str) else None
-            if ppath and os.path.exists(ppath):
-                folder = os.path.basename(ppath)
-            else:
-                # fallback: if a folder exists under PROJECTS_DIR with project_id, use that
-                candidate = os.path.join(PROJECTS_DIR, r.get('project_id'))
-                if os.path.exists(candidate):
-                    folder = r.get('project_id')
-        except Exception:
-            folder = None
-
-        # remove any stored path field if present; keep tagline in output
-        rr.pop('path', None)
-        rr['page_url'] = page_url
-        rr['screenshot_url'] = screenshot_url
-        out.append(rr)
-    return out
 
 
 @asynccontextmanager

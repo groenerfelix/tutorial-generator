@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom"
 import { AlertTriangleIcon } from "lucide-react"
-
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { Project } from "@/lib/api"
@@ -18,7 +17,9 @@ export function ProjectCard({ project }: { project: Project }) {
       to={project.project_id ? `/tutorial/${encodeURIComponent(project.project_id)}` : "#"}
       className="block h-full"
     >
-      <Card className="h-full transition-colors bg-muted/30 hover:bg-muted/50 hover:border-primary/50">
+      <Card
+        className="h-full bg-card border border-border transition-all duration-300 hover:border-muted-foreground/50 hover:brightness-150"
+      >
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
             <CardTitle className="text-primary font-bold">{project.title}</CardTitle>

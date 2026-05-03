@@ -122,7 +122,7 @@ export function LandingPage() {
       </motion.div>
 
       {/* Hero Section */}
-      <section className="relative flex min-h-[80vh] flex-col items-center justify-center px-4 text-center">
+      <section id="hero" className="relative flex min-h-[80vh] flex-col items-center justify-center px-4 text-center">
         {/* Background Logo */}
         <div className="absolute inset-0 flex mt-[10vh] justify-center pointer-events-none">
           <div
@@ -181,7 +181,9 @@ export function LandingPage() {
           {/* See More Card */}
           <motion.div className="h-full w-full" variants={galleryCardVariants}>
             <Link to="/catalog" className="block h-full">
-              <Card className="flex h-full flex-col items-center justify-center gap-4 border-dashed bg-muted/30 text-center transition-colors hover:bg-muted/50 hover:border-primary/50">
+              <Card
+                className="flex flex-col items-center justify-center gap-4 text-center h-full bg-card border border-border transition-all duration-300 hover:border-muted-foreground/50 hover:brightness-150"
+              >
                 <div className="rounded-full bg-background p-4 shadow-sm">
                   <ArrowRight className="h-6 w-6 text-primary" />
                 </div>

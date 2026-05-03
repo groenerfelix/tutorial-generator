@@ -57,7 +57,7 @@ export function CatalogPage() {
   }, [projects, debounced, includeFailures])
 
   return (
-    <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-10 px-6 py-16">
+    <div id="start" className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-10 px-6 py-16">
       <header className="space-y-3">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Catalog</h1>
         <p className="text-muted-foreground">Look through previously generated tutorials.</p>
