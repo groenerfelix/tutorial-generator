@@ -38,7 +38,7 @@ DIST_DIR = os.path.join(PROJ_ROOT, "dist")
 
 DB_PATH = os.path.join(BASE_DIR, "projects.db")
 
-PROJECTS_DAILY_LIMIT = os.getenv("PROJECTS_DAILY_LIMIT")
+PROJECTS_DAILY_LIMIT = int(os.getenv("PROJECTS_DAILY_LIMIT", 10))
 
 
 def verify_admin_password(password: str) -> bool:
