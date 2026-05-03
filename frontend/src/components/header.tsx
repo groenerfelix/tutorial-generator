@@ -25,9 +25,9 @@ const Header: React.FC = () => {
     }
 
     return (
-        <header className="max-w-screen border-b border-border bg-card/60 backdrop-blur sticky top-0 w-full z-100">
-            <nav className="mx-auto flex w-full items-center justify-between px-6 py-2">
-                <Link to="/" className="text-sm font-semibold uppercase tracking-wide text-primary transition flex items-center">
+        <header className="max-w-screen border-b border-border bg-background backdrop-blur sticky top-0 w-full z-100 px-8 py-2">
+            <nav className="flex items-center justify-between">
+                <Link to="/" className="text-sm font-semibold uppercase text-primary flex items-center transition-all hover:scale-98">
                     <span
                         role="img"
                         aria-label="Tutorial Generator logo"
@@ -43,7 +43,7 @@ const Header: React.FC = () => {
                             maskPosition: "center",
                         }}
                     />
-                    <span className="tracking-tighter leading-tight">Tutorial Generator</span>
+                    <span className="tracking-tighter">Tutorial Generator</span>
                 </Link>
                 <div className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
                     <Link to="/catalog" className="transition hover:text-foreground">
@@ -54,7 +54,7 @@ const Header: React.FC = () => {
                         About
                     </Link>
                     <Separator orientation="vertical" />
-                    <Button asChild variant="outline">
+                    <Button asChild variant="outline" className="px-4">
                         <Link to="/dashboard" className="transition hover:text-foreground">
                             Dashboard
                         </Link>
@@ -80,13 +80,13 @@ const Header: React.FC = () => {
 
             {open && (
                 <div className="md:hidden border-t border-border bg-card/80 backdrop-blur px-6 pb-4">
-                    <div className="flex flex-col gap-3 pt-4 text-sm font-medium text-muted-foreground">
+                    <div className="text-center flex flex-col gap-3 pt-4 text-sm font-medium text-muted-foreground">
                         <Link to="/catalog" onClick={() => setOpen(false)} className="transition hover:text-foreground">
                             Explore Tutorials
                         </Link>
                         <Separator orientation="horizontal" />
-                        <button onClick={() => { setOpen(false); goHowItWorks() }} className="text-left transition hover:text-foreground">
-                            How it works
+                        <button onClick={() => { setOpen(false); goHowItWorks() }} className="transition hover:text-foreground">
+                            About
                         </button>
                         <Separator orientation="horizontal" />
                         <Button asChild variant="outline">

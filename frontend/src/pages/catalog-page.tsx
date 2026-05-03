@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
 import { Search } from "lucide-react"
-import { Input } from "@/components/ui/input"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from "@/components/ui/input-group"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "@/components/ui/empty"
@@ -61,7 +65,12 @@ export function CatalogPage() {
 
       <section className="flex w-full items-center gap-4 flex-col sm:flex-row">
         <div className="w-full max-w-md">
-          <Input value={query} onChange={(e) => setQuery(e.currentTarget.value)} placeholder="Search tutorials" autoComplete="off" />
+          <InputGroup>
+            <InputGroupInput id="input-group-url" placeholder="Start typing a keyword" value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
+            <InputGroupAddon align="inline-start">
+              <Search />
+            </InputGroupAddon>
+          </InputGroup>
         </div>
         <div className="flex items-center gap-2">
           <Checkbox 

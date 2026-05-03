@@ -1,6 +1,6 @@
 import { useEffect, useState, useMemo } from "react"
 import { Link } from "react-router-dom"
-import { X } from "lucide-react"
+import { X, ArrowDownWideNarrow, ArrowDownAZ } from "lucide-react"
 import { Bar, BarChart, XAxis, YAxis, CartesianGrid } from "recharts"
 
 import { Badge } from "@/components/ui/badge"
@@ -13,8 +13,6 @@ import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-  ChartLegend,
-  ChartLegendContent,
   type ChartConfig,
 } from "@/components/ui/chart"
 import {
@@ -77,9 +75,9 @@ function StatusBadge({ status }: { status: string }) {
 
 function StatsCard({ title, value, subtitle, variant }: { title: string; value: string | number; subtitle?: string; variant?: "default" | "primary" }) {
   return (
-    <article className={`space-y-2 rounded-lg border p-6 shadow-xs text-center ${variant === "primary" ? "bg-muted border-primary border-2" : "bg-card border-border"}`}>
+    <article className={`space-y-2 rounded-lg border p-6 shadow-xs text-center ${variant === "primary" ? "bg-muted border-border border-2" : "bg-card border-border"}`}>
       <p className={`text-sm ${variant === "primary" ? "text-foreground" : "text-muted-foreground"}`}>{title}</p>
-      <p className={`text-3xl font-semibold tracking-tight ${variant === "primary" ? "text-primary" : ""}`}>{value}</p>
+      <p className={`text-3xl font-semibold tracking-tight ${variant === "primary" ? "text-foreground" : ""}`}>{value}</p>
       {subtitle && <p className={`text-xs ${variant === "primary" ? "text-foreground" : "text-muted-foreground"}`}>{subtitle}</p>}
     </article>
   )
@@ -88,9 +86,9 @@ function StatsCard({ title, value, subtitle, variant }: { title: string; value: 
 function StatsCardSkeleton() {
   return (
     <article className={`space-y-2 rounded-lg border p-6 shadow-xs text-center bg-card border-border`}>
-      <Skeleton className={`h-[1rem] w-[80%] mx-auto my-2`} />
-      <Skeleton className={`h-[1.875rem] w-[30%] mx-auto my-2`} />
-      <Skeleton className={`h-[0.75rem] w-[80%] mx-auto my-2`} />
+      <Skeleton className={`h-4 w-[80%] mx-auto my-2`} />
+      <Skeleton className={`h-7.5 w-[30%] mx-auto my-2`} />
+      <Skeleton className={`h-3 w-[80%] mx-auto my-2`} />
     </article>
   )
 }
@@ -98,11 +96,11 @@ function StatsCardSkeleton() {
 const chartConfigTokens = {
   input: {
     label: "Input Tokens",
-    color: "hsl(var(--primary))",
+    color: "var(--primary)",
   },
   output: {
     label: "Output Tokens", 
-    color: "hsl(45 93% 47%)",
+    color: "var(--secondary)",
   },
 } satisfies ChartConfig
 
@@ -114,20 +112,66 @@ const chartConfigTime = {
 } satisfies ChartConfig
 
 function StepBarChart({ 
-  data, 
-  stacked,
-  sortBy,
-  onSortChange,
+  iterations, 
+  loading,
 }: { 
-  data: any[]
-  stacked: boolean
-  sortBy: "name" | "value"
-  onSortChange: (sort: "name" | "value") => void
+  iterations: any[]
+  loading: boolean
 }) {
-  const config = stacked ? chartConfigTokens : chartConfigTime
+
+  if(loading) {
+    return <Skeleton className="h-32 w-full" />
+  }
+  if(!iterations || iterations.length == 0){
+    return (
+    <Empty className="border-0 p-8">
+      <EmptyHeader>
+        <EmptyTitle>No step data</EmptyTitle>
+        <EmptyDescription>No step data available yet.</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+    )
+  }
+
+  const [stepMetric, setStepMetric] = useState<"tokens" | "time">("tokens")
+  const [stepSort, setStepSort] = useState<"name" | "value">("value")
+  
+  // Group iterations by step for chart
+  const stepStats = useMemo(() => {
+    const groups: Record<string, { count: number; inputTokens: number; outputTokens: number; time: number }> = {}
+    for (const it of iterations) {
+      const step = it.step || "unknown"
+      if (!groups[step]) groups[step] = { count: 0, inputTokens: 0, outputTokens: 0, time: 0 }
+      groups[step].count++
+      groups[step].inputTokens += (it.input_tokens || 0)
+      groups[step].outputTokens += (it.output_tokens || 0) + (it.reasoning_tokens || 0)
+      groups[step].time += it.time_taken || 0
+    }
+    const result = Object.entries(groups)
+      .map(([step, data]) => ({
+        step,
+        count: data.count,
+        mean_input_tokens: data.count > 0 ? data.inputTokens / data.count : 0,
+        mean_output_tokens: data.count > 0 ? data.outputTokens / data.count : 0,
+        mean_tokens: data.count > 0 ? (data.inputTokens + data.outputTokens) / data.count : 0,
+        mean_time: data.count > 0 ? data.time / data.count : 0,
+        total_tokens: data.inputTokens + data.outputTokens,
+        total_time: data.time,
+      }))
+    
+    // Sort based on stepSort
+    if (stepSort === "name") {
+      result.sort((a, b) => a.step.localeCompare(b.step))
+    } else {
+      // Sort by current metric value
+      result.sort((a, b) => stepMetric === "time" ? b.mean_time - a.mean_time : b.mean_tokens - a.mean_tokens)
+    }
+    return result
+  }, [iterations, stepSort, stepMetric])
+
   
   // Transform data to use simpler keys for the chart
-  const chartData = data.map(d => ({
+  const chartData = stepStats.map(d => ({
     step: d.step,
     input: d.mean_input_tokens,
     output: d.mean_output_tokens,
@@ -147,29 +191,42 @@ function StepBarChart({
   
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-medium text-muted-foreground">
-          {stacked ? "Mean Tokens per Step" : "Mean Time per Step (s)"}
-        </h3>
+      <div className="flex items-center justify-between gap-2 mt-1 mb-3">
+        <h2 className="text-lg font-semibold text-foreground">
+          {stepMetric === "tokens" ? "Mean Tokens per Step" : "Mean Time per Step (s)"}
+        </h2>
+        <div className="flex flex-row gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground">Sort by:</span>
           <ToggleGroup 
             type="single" 
-            value={sortBy} 
-            onValueChange={(val) => val && onSortChange(val as "name" | "value")}
+            value={stepMetric} 
+            onValueChange={(val) => val && setStepMetric(val as "tokens" | "time")}
             variant="outline"
             size="sm"
           >
-            <ToggleGroupItem value="name">Name</ToggleGroupItem>
-            <ToggleGroupItem value="value">Value</ToggleGroupItem>
+            <ToggleGroupItem value="tokens">Tokens</ToggleGroupItem>
+            <ToggleGroupItem value="time">Time</ToggleGroupItem>
           </ToggleGroup>
         </div>
+        <div className="flex items-center gap-2">
+          <ToggleGroup 
+            type="single" 
+            value={stepSort} 
+            onValueChange={(val) => val && setStepSort(val as "name" | "value")}
+            variant="outline"
+            size="sm"
+            >
+            <ToggleGroupItem value="name"><ArrowDownAZ/></ToggleGroupItem>
+            <ToggleGroupItem value="value"><ArrowDownWideNarrow/></ToggleGroupItem>
+          </ToggleGroup>
+        </div>
+        </div>
       </div>
-      <ChartContainer config={config} className="h-[400px] w-full">
+      <ChartContainer config={stepMetric === "tokens" ? chartConfigTokens : chartConfigTime} className="h-100 w-full">
         <BarChart
           data={displayData}
           layout="vertical"
-          // margin={{ left: 8, right: 48 }}
+          margin={{ right: 28 }}
         >
           <CartesianGrid horizontal={false} />
           <YAxis
@@ -180,6 +237,7 @@ function StepBarChart({
             width={160}
             tickFormatter={(value) => value.length > 20 ? value.slice(0, 18) + "…" : value}
             tick={{ fontSize: 11 }}
+            className="font-bold"
           />
           <XAxis 
             type="number" 
@@ -191,19 +249,24 @@ function StepBarChart({
             cursor={false}
             content={<ChartTooltipContent indicator="line" />}
           />
-          {stacked && <ChartLegend content={<ChartLegendContent />} />}
+          {/* {stepMetric === "tokens" && <ChartLegend content={<ChartLegendContent />} />} */}
           <Bar
-            dataKey={stacked ? "input" : "time"}
-            stackId={stacked ? "stack" : undefined}
-            fill={stacked ? "var(--secondary)" : "var(--primary)"}
-            radius={stacked ? [4, 0, 0, 4] : 4}
+            dataKey={stepMetric === "tokens" ? "input" : "time"}
+            stackId={stepMetric === "tokens" ? "stack" : undefined}
+            fill={stepMetric === "tokens" ? "var(--secondary)" : "var(--primary)"}
+            radius={stepMetric === "tokens" ? [4, 0, 0, 4] : 4}
+            animationDuration={500}
+            animationEasing="ease-in"
           />
-          {stacked && (
+          {stepMetric === "tokens" && (
             <Bar
               dataKey="output"
               stackId="stack"
               fill="var(--primary)"
               radius={[0, 4, 4, 0]}
+              animationBegin={500}
+              animationDuration={500}
+            animationEasing="ease-out"
             />
           )}
         </BarChart>
@@ -217,10 +280,6 @@ export function DashboardPage() {
   const [iterations, setIterations] = useState<Iteration[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  
-  // Step chart controls
-  const [stepMetric, setStepMetric] = useState<"tokens" | "time">("tokens")
-  const [stepSort, setStepSort] = useState<"name" | "value">("value")
   
   // Delete popover state
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null)
@@ -262,38 +321,6 @@ export function DashboardPage() {
     }, 0)
   }, [iterations])
 
-  // Group iterations by step for chart
-  const stepStats = useMemo(() => {
-    const groups: Record<string, { count: number; inputTokens: number; outputTokens: number; time: number }> = {}
-    for (const it of iterations) {
-      const step = it.step || "unknown"
-      if (!groups[step]) groups[step] = { count: 0, inputTokens: 0, outputTokens: 0, time: 0 }
-      groups[step].count++
-      groups[step].inputTokens += (it.input_tokens || 0)
-      groups[step].outputTokens += (it.output_tokens || 0) + (it.reasoning_tokens || 0)
-      groups[step].time += it.time_taken || 0
-    }
-    const result = Object.entries(groups)
-      .map(([step, data]) => ({
-        step,
-        count: data.count,
-        mean_input_tokens: data.count > 0 ? data.inputTokens / data.count : 0,
-        mean_output_tokens: data.count > 0 ? data.outputTokens / data.count : 0,
-        mean_tokens: data.count > 0 ? (data.inputTokens + data.outputTokens) / data.count : 0,
-        mean_time: data.count > 0 ? data.time / data.count : 0,
-        total_tokens: data.inputTokens + data.outputTokens,
-        total_time: data.time,
-      }))
-    
-    // Sort based on stepSort
-    if (stepSort === "name") {
-      result.sort((a, b) => a.step.localeCompare(b.step))
-    } else {
-      // Sort by current metric value
-      result.sort((a, b) => stepMetric === "time" ? b.mean_time - a.mean_time : b.mean_tokens - a.mean_tokens)
-    }
-    return result
-  }, [iterations, stepSort, stepMetric])
 
   // Compute detailed agent stats separating critics
   const detailedAgentStats = useMemo(() => {
@@ -384,31 +411,37 @@ export function DashboardPage() {
 
       {/* Agent Stats */}
         <section className="rounded-lg border border-border bg-card p-6 shadow-xs">
-          <h2 className="text-lg font-semibold">Agent Token Stats</h2>
+          <h2 className="text-lg font-semibold mt-1 mb-3">Agent Token Stats</h2>
           <div>
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Agent</TableHead>
-                  <TableHead className="text-center">Count</TableHead>
-                  <TableHead className="text-center">Mean Input</TableHead>
+                  <TableHead className="text-center">Iterations</TableHead>
+                  <TableHead className="text-center" colSpan={2}>Tokens (in + out)</TableHead>
+                  {/* <TableHead className="text-center">Mean Input</TableHead>
                   <TableHead className="text-center">Mean Output</TableHead>
-                  <TableHead className="text-center">Tokens SD</TableHead>
-                  <TableHead className="text-center">Mean Time</TableHead>
-                  <TableHead className="text-center">Time SD</TableHead>
+                  <TableHead className="text-center">Tokens SD</TableHead> */}
+                  {/* <TableHead className="text-center">Mean Time</TableHead>
+                  <TableHead className="text-center">Time SD</TableHead> */}
+                  <TableHead className="text-center" colSpan={2}>Time</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="text-muted-foreground">
             {detailedAgentStats.length > 0 ? (
                   detailedAgentStats.map(stat => (
                     <TableRow key={stat.agent}>
-                      <TableCell className="font-medium text-foreground">{stat.agent.replace(/_/g, " ")}</TableCell>
-                      <TableCell className="text-center tabular-nums">{stat.count}</TableCell>
-                      <TableCell className="text-center tabular-nums">{formatNumber(stat.mean_input)}</TableCell>
+                      <TableCell className="text-foreground w-1/6">{stat.agent.charAt(0).toUpperCase()}{stat.agent.slice(1).replace(/_/g, " ")}</TableCell>
+                      <TableCell className="text-center tabular-nums w-1/6">{stat.count}</TableCell>
+                      {/* <TableCell className="text-center tabular-nums">{formatNumber(stat.mean_input)}</TableCell>
                       <TableCell className="text-center tabular-nums">{formatNumber(stat.mean_output)}</TableCell>
                       <TableCell className="text-center tabular-nums">±{formatNumber(stat.std_tokens)}</TableCell>
                       <TableCell className="text-center tabular-nums">{formatDuration(stat.mean_time)}</TableCell>
-                      <TableCell className="text-center tabular-nums">±{formatDuration(stat.std_time)}</TableCell>
+                      <TableCell className="text-center tabular-nums">±{formatDuration(stat.std_time)}</TableCell> */}
+                      <TableCell className="text-right tabular-nums w-1/8">{formatNumber(stat.mean_input)} + {formatNumber(stat.mean_output)}</TableCell>
+                      <TableCell className="text-left tabular-nums w-1/8">(±{formatNumber(stat.std_tokens)})</TableCell>
+                      <TableCell className="text-right tabular-nums w-1/8">{formatDuration(stat.mean_time)}</TableCell>
+                      <TableCell className="text-left tabular-nums w-1/8">(±{formatDuration(stat.std_time)})</TableCell>
                     </TableRow>
                   ))
             ) : (
@@ -442,48 +475,15 @@ export function DashboardPage() {
 
       {/* Step Stats */}
       <section className="rounded-lg border border-border bg-card p-6 shadow-xs">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold">Stats by Step</h2>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground">Show:</span>
-              <ToggleGroup 
-                type="single" 
-                value={stepMetric} 
-                onValueChange={(val) => val && setStepMetric(val as "tokens" | "time")}
-                variant="outline"
-                size="sm"
-              >
-                <ToggleGroupItem value="tokens">Tokens</ToggleGroupItem>
-                <ToggleGroupItem value="time">Time</ToggleGroupItem>
-              </ToggleGroup>
-            </div>
-          </div>
-        </div>
-        {stepStats.length > 0 ? (
-          <StepBarChart
-            data={stepStats.slice(0, 15)}
-            stacked={stepMetric === "tokens"}
-            sortBy={stepSort}
-            onSortChange={setStepSort}
-          />
-        ) : (
-          loading ? (
-              <Skeleton className="h-32 w-full" />
-            ) : (
-            // loading completed but no projects returned
-            <Empty className="border-0 p-8">
-              <EmptyHeader>
-                <EmptyTitle>No step data</EmptyTitle>
-                <EmptyDescription>No step data available yet.</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-        ))}
+        <StepBarChart
+          iterations={iterations}
+          loading={loading}
+        />
       </section>
 
       {/* Projects Table */}
       <section className="rounded-lg border border-border bg-card p-6 shadow-xs">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mt-1 mb-3 flex items-center justify-between">
           <h2 className="text-lg font-semibold">All Projects</h2>
           <span className="text-sm text-muted-foreground">{projects.length} projects</span>
         </div>
@@ -492,9 +492,9 @@ export function DashboardPage() {
             <TableRow className="hover:bg-transparent">
               <TableHead>Project</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="text-right">Iterations</TableHead>
-              <TableHead className="text-right">Tokens</TableHead>
-              <TableHead className="text-right">Time</TableHead>
+              <TableHead className="text-center">Iterations</TableHead>
+              <TableHead className="text-center">Tokens</TableHead>
+              <TableHead className="text-center">Time</TableHead>
               <TableHead>Created</TableHead>
               <TableHead className="text-center">Delete</TableHead>
             </TableRow>
@@ -513,9 +513,9 @@ export function DashboardPage() {
                 <TableCell className="text-center">
                   <StatusBadge status={project.status} />
                 </TableCell>
-                <TableCell className="text-right tabular-nums">{project.iterations}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatNumber(project.total_tokens)}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatDuration(project.total_time)}</TableCell>
+                <TableCell className="text-center tabular-nums">{project.iterations}</TableCell>
+                <TableCell className="text-center tabular-nums">{formatNumber(project.total_tokens)}</TableCell>
+                <TableCell className="text-center tabular-nums">{formatDuration(project.total_time)}</TableCell>
                 <TableCell>
                   {new Date(project.timestamp).toLocaleDateString()}
                 </TableCell>
