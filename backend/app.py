@@ -10,12 +10,22 @@ import db as dbmod
 import generator
 import hashlib
 import asyncio
+import logging
 import random
 import json
 import os
 import re
 
-if not os.getenv("ADMIN_PASSWORD_HASH"):
+IS_ENV_VAR = not os.getenv("ADMIN_PASSWORD_HASH")
+
+logging.basicConfig(
+    level = logging.DEBUG if IS_ENV_VAR else logging.INFO,
+    format = "[%(name)s] %(message)s"
+)
+logger = logging.getLogger(__name__)
+
+if IS_ENV_VAR:
+    logger.info("Developer environment detected. Loading .env...")
     from dotenv import load_dotenv
     load_dotenv()
 
@@ -29,6 +39,7 @@ DIST_DIR = os.path.join(PROJ_ROOT, "dist")
 DB_PATH = os.path.join(BASE_DIR, "projects.db")
 
 PROJECTS_DAILY_LIMIT = os.getenv("PROJECTS_DAILY_LIMIT")
+
 
 def verify_admin_password(password: str) -> bool:
 
@@ -138,7 +149,7 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
         try:
             result = generator.generate(topic = topic, user_info = user_info, project_id = project_id)
             success = result.get('result', 'failure')
-            print(f"Generation finished for project {project_id} with result: {result}")
+            logger.info("Generation finished for project %s with result: %s", project_id, result)
 
             title = result.get('title') or topic.title()
             tagline = result.get('tagline') or "A step-by-step tutorial."

@@ -4,7 +4,10 @@
 # https://html-eslint.org/docs/getting-started
 
 import  subprocess, os, shutil, sys, re
+import logging
 from html import unescape
+
+logger = logging.getLogger(__name__)
 
 def find_eslint_cmd():
     # Prefer a globally installed eslint on PATH
@@ -23,7 +26,10 @@ def find_eslint_cmd():
 
 cmd_prefix = find_eslint_cmd()
 if cmd_prefix is None:
-    print("ERROR: Couldn't find 'eslint' or 'npx' in PATH.\nPlease install ESLint globally (npm i -g eslint) or run this script from a project with eslint installed and ensure npx is available.")
+    logger.error(
+        "Couldn't find 'eslint' or 'npx' in PATH.\n"
+        "Please install ESLint globally (npm i -g eslint) or run this script from a project with eslint installed and ensure npx is available."
+    )
     sys.exit(2)
 
 
@@ -39,10 +45,10 @@ def check_syntax(filepath: str) -> dict:
         shell = False,
     )
 
-    print(res)
+    logger.info("ESLint result: %s", res)
 
     if res.returncode != 0:
-        print("Error occurred while running ESLint:", res.stderr)
+        logger.error("Error occurred while running ESLint: %s", res.stderr)
         # TODO: handle error appropriately
 
     return res.stdout
@@ -126,7 +132,7 @@ def check_html_runtime(html_filepath: str, img_filepath: str, wait_seconds: floa
 
         # Try clicking every element under <body>
         elements_to_try = page.query_selector_all("body *")
-        print("Found", len(elements_to_try), "elements to try clicking in runtime test.")
+        logger.info("Found %s elements to try clicking in runtime test.", len(elements_to_try))
         for i in range(len(elements_to_try)):
             try:
                 if i >= len(elements_to_try):
@@ -205,7 +211,7 @@ def check_html_runtime(html_filepath: str, img_filepath: str, wait_seconds: floa
 
         errors = list(set(errors))  # deduplicate
 
-        print("Playwright runtime check found", len(errors), "errors.")
+        logger.info("Playwright runtime check found %s errors.", len(errors))
 
         return errors
 
@@ -337,7 +343,7 @@ if __name__ == "__main__":
         html = f.read()
 
     # syntax_errors = check_syntax(test_html_path)
-    # print(syntax_errors)
+    # logger.info("%s", syntax_errors)
 
 
     # runtime_errors = check_html_runtime(
@@ -346,10 +352,10 @@ if __name__ == "__main__":
     #     wait_seconds = 2.0,
     # )
 
-    # print(runtime_errors)
+    # logger.info("%s", runtime_errors)
 
 
 
     results = extract_content(html)
-    print(results["title"])
-    print(results["tagline"])
+    logger.info("%s", results["title"])
+    logger.info("%s", results["tagline"])

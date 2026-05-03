@@ -1,12 +1,14 @@
 import sqlite3
 import os
 from datetime import datetime, timezone, timedelta
+import logging
 import statistics
 
 BASE_DIR = os.path.dirname(__file__)
 PROJ_ROOT = os.path.abspath(os.path.join(BASE_DIR, ".."))
 PROJECTS_DIR = os.path.join(PROJ_ROOT, "tutorials")
 DB_PATH = os.path.join(PROJECTS_DIR, "projects.db")
+logger = logging.getLogger(__name__)
 
 # # Project status values
 # pending: being generated
@@ -19,7 +21,7 @@ def init_db():
 
     if not os.path.exists(DB_PATH):
         open(DB_PATH, "a").close()
-        print(f"Created database at {DB_PATH}")
+        logger.info("Created database at %s", DB_PATH)
 
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()

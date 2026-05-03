@@ -11,6 +11,7 @@ from task_tracker import tracker
 
 from functools import wraps
 from typing import Callable, Any, Literal
+import logging
 import re
 from html import unescape
 from PIL import Image
@@ -25,6 +26,7 @@ import uuid
 ROOT_DIR = os.path.join(os.path.dirname(__file__), "..")
 PAGES_DIR = os.path.join(ROOT_DIR, "tutorials")
 TEMP_DIR = os.path.join(ROOT_DIR, "temp")
+logger = logging.getLogger(__name__)
 
 google_llm = ChatGoogleGenerativeAI(
     api_key = os.getenv("GEMINI"),
@@ -79,7 +81,7 @@ def generate_LLM_response(
     ) -> str:
 
     start_time = time.time()
-    print(f"Starting generation for {agent_name} of project {state['project_id']}")
+    logger.info("Starting generation for %s of project %s", agent_name, state["project_id"])
 
     if  llm_provider == "openai":
         llm = openai_llm
@@ -117,7 +119,7 @@ def generate_LLM_response(
             f.write(response.text + "\n\n\n\n")
 
     except Exception as e:
-        print(f"Error generating LLM response: {e}", state)
+        logger.exception("Error generating LLM response. State: %s", state)
         # Log error to database
         project_id = state.get("project_id") if state else None
         if project_id:
@@ -127,7 +129,7 @@ def generate_LLM_response(
 
     refused = response.additional_kwargs.get("refusal", None)
     if refused:
-        print(f"LLM refused to generate response: {refused}", state)
+        logger.error("LLM refused to generate response: %s. State: %s", refused, state)
         # Log refusal to database
         project_id = state.get("project_id") if state else None
         if project_id:
@@ -140,7 +142,12 @@ def generate_LLM_response(
     metadata = response.usage_metadata or {} # this contains token info
     
     time_taken = time.time() - start_time
-    print(f"Finished generation for {agent_name} in project {state.get('project_id', 'unknown')} in {time_taken:.2f} seconds")
+    logger.info(
+        "Finished generation for %s in project %s in %.2f seconds",
+        agent_name,
+        state.get("project_id", "unknown"),
+        time_taken,
+    )
 
     # If state has project_id and iteration info, try to save an Iteration record
     try:
@@ -166,7 +173,7 @@ def generate_LLM_response(
             )
     except Exception:
         # non-fatal if db save fails
-        print("Warning: failed to save iteration info to database")
+        logger.warning("Failed to save iteration info to database", exc_info = True)
         pass
 
     # return response.content
@@ -362,7 +369,13 @@ def merge_reviews(state: dict) -> dict:
     code_critic_ok = state["code_critic_report"].strip().lower().endswith("yes")
     predagogical_critic_ok = state["pedagogical_critic_report"].strip().lower().endswith("yes")
 
-    print("Result of critics in project", state["project_id"], ":", f"{visual_critic_ok=}, {code_critic_ok=}, {predagogical_critic_ok=}")
+    logger.info(
+        "Result of critics in project %s: visual_critic_ok=%s, code_critic_ok=%s, predagogical_critic_ok=%s",
+        state["project_id"],
+        visual_critic_ok,
+        code_critic_ok,
+        predagogical_critic_ok,
+    )
 
     result = "error"
 
@@ -450,7 +463,7 @@ app = graph.compile(checkpointer = MemorySaver())
 
 def generate(topic: str, user_info: str = "", project_id: str = ""):
     # Provide the checkpointer with a required configurable key.
-    print("# # # Generating project:", project_id, "# # #")
+    logger.info("# # # Generating project: %s # # #", project_id)
 
     try:
         thread_id = project_id or str(uuid.uuid4())
@@ -480,9 +493,7 @@ def generate(topic: str, user_info: str = "", project_id: str = ""):
         
         return result
     except Exception as e:
-        import traceback
-        print("Error during generation:", e)
-        traceback.print_exc()
+        logger.exception("Error during generation")
         # Log generation error to database
         if project_id:
             context = f"Topic: {topic}, User info: {user_info}"
@@ -499,13 +510,13 @@ if __name__ == "__main__":
     USER_INFO = ""
 
 
-    print(app.get_graph().draw_mermaid())
+    logger.info("%s", app.get_graph().draw_mermaid())
 
     png = app.get_graph().draw_mermaid_png()
     out_path = "graph.png"
     with open(out_path, "wb") as f:
         f.write(png)
-    print(f"Saved graph image to {out_path}")
+    logger.info("Saved graph image to %s", out_path)
 
     project_id = TOPIC.replace(" ", "_").lower()
 
