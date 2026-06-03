@@ -15,7 +15,7 @@ import urllib.request
 import uuid
 from enum import StrEnum
 
-from backend.analytics_sdk import context
+from analytics_sdk import context
 
 
 SDK_VERSION = "0.1.0"

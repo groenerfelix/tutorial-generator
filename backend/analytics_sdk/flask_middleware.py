@@ -2,8 +2,8 @@ import datetime
 import logging
 import typing
 
-from backend.analytics_sdk import client
-from backend.analytics_sdk import context
+from analytics_sdk import client
+from analytics_sdk import context
 
 
 try:

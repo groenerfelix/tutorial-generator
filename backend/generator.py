@@ -13,8 +13,6 @@ from task_tracker import tracker
 from functools import wraps
 from typing import Callable, Any, Literal
 import logging
-import re
-from html import unescape
 from PIL import Image
 import base64
 from io import BytesIO
@@ -70,7 +68,7 @@ class State(TypedDict):
     pedagogical_critic_report: str
     iteration: int
     result: str
-    trace_id: str
+    trace_id: str | None
     generation_span_id: str | None
 
 
@@ -630,16 +628,11 @@ def generate(
         topic: str,
         user_info: str = "",
         project_id: str = "",
-        trace_id: str | None = None
+        trace_id: str | None = None,
+        generation_span_id: str | None = None
     ):
     # Provide the checkpointer with a required configurable key.
     logger.info("# # # Generating project: %s # # #", project_id)
-    generation_trace_id = trace_id or analytics_sdk.generate_trace_id()
-    generation_span = analytics_sdk.start_span(
-        code = "tutorial-generation",
-        trace_id = generation_trace_id
-    )
-    span_status = "failure"
     span_details = {"project_id": project_id}
 
     try:
@@ -661,8 +654,8 @@ def generate(
                 "topic": topic, 
                 "user_info": user_info, 
                 "project_id": project_id, 
-                "trace_id": generation_trace_id,
-                "generation_span_id": generation_span.id if generation_span else None,
+                "trace_id": trace_id,
+                "generation_span_id": generation_span_id,
             },
             config = config
         )
@@ -670,7 +663,6 @@ def generate(
         # Clean up the project from the tracker (this also sends "finished" event)
         tracker.delete_project(project_id)
 
-        span_status = "success"
         span_details["result"] = result.get("result", "unknown")
         return result
     except Exception as e:
@@ -679,7 +671,7 @@ def generate(
             log_runtime_exception(
                 location = "backend.generator.generate",
                 error = e,
-                trace_id = generation_trace_id,
+                trace_id = trace_id,
                 details = span_details
             )
         # Log generation error to database
@@ -689,12 +681,6 @@ def generate(
             # Abort and clean up (sends "aborted" event to subscribers)
             tracker.abort_project(project_id)
         raise
-    finally:
-        analytics_sdk.end_span(
-            span = generation_span,
-            status = span_status,
-            details = span_details
-        )
 
 if __name__ == "__main__":
 

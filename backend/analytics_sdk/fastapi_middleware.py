@@ -3,8 +3,8 @@ import logging
 import typing
 import urllib.parse
 
-from backend.analytics_sdk import client
-from backend.analytics_sdk import context
+from analytics_sdk import client
+from analytics_sdk import context
 
 
 logger = logging.getLogger(__name__)

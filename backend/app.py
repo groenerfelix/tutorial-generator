@@ -160,15 +160,27 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
     )
 
     # start generation in background thread and immediately return
-    generation_trace_id = analytics_sdk.generate_trace_id()
+    generation_span = analytics_sdk.start_span(
+        code = "tutorial-generation"
+    )
 
-    def _bg_run(topic:str, user_info:str, project_id:str, trace_id:str):
+    def _bg_run(
+            topic:str,
+            user_info:str,
+            project_id:str,
+            generation_span:analytics_sdk.ActiveSpan | None
+        ):
+        trace_id = generation_span.trace_id if generation_span else None
+        span_status = "failure"
+        span_details = {"project_id": project_id}
+
         try:
             result = generator.generate(
                 topic = topic,
                 user_info = user_info,
                 project_id = project_id,
-                trace_id = trace_id
+                trace_id = trace_id,
+                generation_span_id = generation_span.id if generation_span else None
             )
             success = result.get('result', 'failure')
             logger.info("Generation finished for project %s with result: %s", project_id, result)
@@ -189,13 +201,17 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
                 user = "guest", 
                 status = status
             )
+
+            span_status = "success"
+            span_details["result"] = success
         except Exception as e:
-            analytics_sdk.log_exception(
-                location = "backend.app.generate.background",
-                error = e,
-                trace_id = trace_id,
-                details = {"project_id": project_id}
-            )
+            if not getattr(e, "_analytics_logged", False):
+                analytics_sdk.log_exception(
+                    location = "backend.app.generate.background",
+                    error = e,
+                    trace_id = trace_id,
+                    details = span_details
+                )
             # Save project with failure status on error
             dbmod.save_project(
                 project_id = project_id, 
@@ -206,8 +222,14 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
                 user = "guest",
                 status = "fatal"
             )
+        finally:
+            analytics_sdk.end_span(
+                span = generation_span,
+                status = span_status,
+                details = span_details
+            )
 
-    background_tasks.add_task(_bg_run, topic, user_info, project_id, generation_trace_id)
+    background_tasks.add_task(_bg_run, topic, user_info, project_id, generation_span)
 
     return {"status": "started", "project_id": project_id}
 
