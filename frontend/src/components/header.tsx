@@ -32,11 +32,11 @@ const Header: React.FC = () => {
                         aria-label="Tutorial Generator logo"
                         className="mr-2 inline-block h-8 w-8 bg-primary"
                         style={{
-                            WebkitMaskImage: "url(images/logo.png)",
+                            WebkitMaskImage: "url(images/logo.avif)",
                             WebkitMaskRepeat: "no-repeat",
                             WebkitMaskSize: "contain",
                             WebkitMaskPosition: "center",
-                            maskImage: "url(images/logo.png)",
+                            maskImage: "url(images/logo.avif)",
                             maskRepeat: "no-repeat",
                             maskSize: "contain",
                             maskPosition: "center",

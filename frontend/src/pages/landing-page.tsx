@@ -128,11 +128,11 @@ export function LandingPage() {
           <div
             className="h-[35vh] w-[35vh] bg-primary opacity-[0.15]"
             style={{
-              maskImage: "url(images/logo.png)",
+              maskImage: "url(images/logo.avif)",
               maskRepeat: "no-repeat",
               maskPosition: "center",
               maskSize: "contain",
-              WebkitMaskImage: "url(images/logo.png)",
+              WebkitMaskImage: "url(images/logo.avif)",
               WebkitMaskRepeat: "no-repeat",
               WebkitMaskPosition: "center",
               WebkitMaskSize: "contain",
@@ -227,7 +227,10 @@ export function LandingPage() {
                 variants={howItWorksRightVariants}
               >
                 <div className="aspect-video rounded-2xl flex items-center justify-center hover:scale-[1.02] transition-transform duration-600">
-                  <img src="images/agent-1.png" alt="Pedagogic Agent" className="h-full w-full object-contain rounded-2xl" />
+                  <picture>
+                    <source srcSet="images/agent-1.avif" type="image/avif" />
+                    <img src="images/agent-1.png" alt="Pedagogic Agent"  className="h-full w-full object-contain rounded-2xl" />
+                  </picture>
                 </div>
               </motion.div>
               <div ref={stepOneBottomRef} className="absolute bottom-0 h-px w-px" />
@@ -253,7 +256,10 @@ export function LandingPage() {
                 variants={howItWorksLeftVariants}
               >
                 <div className="aspect-video rounded-2xl flex items-center justify-center hover:scale-[1.02] transition-transform duration-600">
-                  <img src="images/agent-2.png" alt="Website Generation Agent" className="h-full w-full object-contain rounded-2xl" />
+                  <picture>
+                    <source srcSet="images/agent-2.avif" type="image/avif" />
+                    <img src="images/agent-2.png" alt="Website Generation Agent" className="h-full w-full object-contain rounded-2xl" />
+                  </picture>
                 </div>
               </motion.div>
               <div ref={stepTwoBottomRef} className="absolute bottom-0 h-px w-px" />
@@ -279,7 +285,10 @@ export function LandingPage() {
                 variants={howItWorksRightVariants}
               >
                 <div className="aspect-video rounded-2xl flex items-center justify-center hover:scale-[1.02] transition-transform duration-600">
-                  <img src="images/agent-3.png" alt="Review and Iterate Agent" className="h-full w-full object-contain rounded-2xl" />
+                  <picture>
+                    <source srcSet="images/agent-3.avif" type="image/avif" />
+                    <img src="images/agent-3.png" alt="Review and Iterate Agent" className="h-full w-full object-contain rounded-2xl" />
+                  </picture>
                 </div>
               </motion.div>
               <div ref={stepThreeBottomRef} className="absolute bottom-0 h-px w-px" />
