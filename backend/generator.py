@@ -5,6 +5,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_openai import ChatOpenAI
 
 import db as dbmod
+import analytics_sdk
 from tools import check_syntax, check_html_runtime, extract_html_block, extract_content
 import prompt_manager
 from task_tracker import tracker
@@ -18,7 +19,6 @@ from PIL import Image
 import base64
 from io import BytesIO
 from typing import TypedDict
-import json
 import time
 import os
 import uuid
@@ -70,6 +70,124 @@ class State(TypedDict):
     pedagogical_critic_report: str
     iteration: int
     result: str
+    trace_id: str
+    generation_span_id: str | None
+
+
+def get_analytics_details(state: dict, result: dict | None = None) -> dict[str, Any]:
+    """Build the safe metadata sent with generation spans and exception events.
+
+    Args:
+        state: Current LangGraph state.
+        result: Optional node result dictionary.
+
+    Returns:
+        JSON-serializable analytics details.
+    """
+    details:dict[str, Any] = {}  # Example: {"project_id": "sql_injections"}
+
+    if state.get("project_id"):
+        details["project_id"] = state["project_id"]
+
+    if state.get("iteration") is not None:
+        details["iteration"] = state["iteration"]
+
+    if result and result.get("result"):
+        details["result"] = result["result"]
+
+    return details
+
+
+def is_analytics_exception_logged(error: BaseException) -> bool:
+    return bool(getattr(error, "_analytics_logged", False))
+
+
+def log_runtime_exception(
+        location: str,
+        error: BaseException,
+        state: dict | None = None,
+        trace_id: str | None = None,
+        details: dict[str, Any] | None = None
+    ) -> None:
+    """Send one runtime exception event and mark it as logged.
+
+    Args:
+        location: Stable backend location where the exception happened.
+        error: Exception object to send.
+        state: Optional LangGraph state used for trace and safe details.
+        trace_id: Optional explicit trace id.
+        details: Optional safe details to merge into state details.
+
+    Returns:
+        None.
+    """
+    event_details = get_analytics_details(state = state or {})
+
+    if details:
+        event_details.update(details)
+
+    analytics_sdk.log_exception(
+        location = location,
+        error = error,
+        trace_id = trace_id or (state or {}).get("trace_id"),
+        details = event_details
+    )
+    setattr(error, "_analytics_logged", True)
+
+
+def trace_agent_step(
+        code: str,
+        location: str
+    ) -> Callable[[Callable[[dict], dict]], Callable[[dict], dict]]:
+    """Create a decorator that traces one LangGraph agent step.
+
+    Args:
+        code: Low-cardinality span code.
+        location: Stable location used for exception events.
+
+    Returns:
+        Decorator for a LangGraph node function.
+    """
+    def decorate(func: Callable[[dict], dict]) -> Callable[[dict], dict]:
+        @wraps(func)
+        def wrapper(state: dict) -> dict:
+            span = analytics_sdk.start_span(
+                code = code,
+                trace_id = state.get("trace_id"),
+                parent_span_id = state.get("generation_span_id")
+            )
+
+            try:
+                result = func(state)
+            except Exception as e:
+                analytics_sdk.end_span(
+                    span = span,
+                    status = "failure",
+                    details = get_analytics_details(state = state)
+                )
+
+                if not is_analytics_exception_logged(error = e):
+                    log_runtime_exception(
+                        location = location,
+                        error = e,
+                        state = state
+                    )
+
+                raise
+
+            analytics_sdk.end_span(
+                span = span,
+                status = "success",
+                details = get_analytics_details(
+                    state = state,
+                    result = result
+                )
+            )
+            return result
+
+        return wrapper
+
+    return decorate
 
 
 def generate_LLM_response(
@@ -120,6 +238,12 @@ def generate_LLM_response(
 
     except Exception as e:
         logger.exception("Error generating LLM response. State: %s", state)
+        log_runtime_exception(
+            location = "backend.generator.llm",
+            error = e,
+            state = state,
+            details = {"agent": agent_name}
+        )
         # Log error to database
         project_id = state.get("project_id") if state else None
         if project_id:
@@ -135,7 +259,14 @@ def generate_LLM_response(
         if project_id:
             context = f"Agent: {agent_name}, Prompt : {prompt}"
             dbmod.save_error(project_id, f"LLM refused to generate response: {refused}", context)
-        raise Exception(f"LLM refused to generate response: {refused}")
+        error = Exception(f"LLM refused to generate response: {refused}")
+        log_runtime_exception(
+            location = "backend.generator.llm_refusal",
+            error = error,
+            state = state,
+            details = {"agent": agent_name}
+        )
+        raise error
 
     # write response and metadata to project logs
     # metadata = response.response_metadata or {} # this contains finish reason etc
@@ -171,9 +302,15 @@ def generate_LLM_response(
                 reasoning_tokens = reasoning_tokens,
                 time_taken = time_taken,
             )
-    except Exception:
+    except Exception as e:
         # non-fatal if db save fails
         logger.warning("Failed to save iteration info to database", exc_info = True)
+        log_runtime_exception(
+            location = "backend.generator.save_iteration",
+            error = e,
+            state = state,
+            details = {"agent": agent_name}
+        )
         pass
 
     # return response.content
@@ -182,6 +319,10 @@ def generate_LLM_response(
 
 
 
+@trace_agent_step(
+    code = "generate-plan",
+    location = "backend.generator.generate_tutorial_plan"
+)
 def generate_tutorial_plan(state: dict) -> dict:
     project_id = state["project_id"]
     tracker.start_step(project_id, "Generate Plan")
@@ -198,6 +339,10 @@ def generate_tutorial_plan(state: dict) -> dict:
     return {"tutorial_plan": response}
 
 
+@trace_agent_step(
+    code = "build-website",
+    location = "backend.generator.generate_website"
+)
 def generate_website(state: dict) -> dict:
     project_id = state["project_id"]
     tracker.start_step(project_id, "Build Website")
@@ -215,6 +360,10 @@ def generate_website(state: dict) -> dict:
     return {"code": code, "iteration": 1}
 
 
+@trace_agent_step(
+    code = "fix-issues",
+    location = "backend.generator.fix_code"
+)
 def fix_code(state: dict) -> dict:
     project_id = state["project_id"]
     iteration = state.get("iteration", 1)
@@ -248,6 +397,10 @@ def fix_code(state: dict) -> dict:
     return {"code": fixed, "iteration": iteration + 1}
 
 
+@trace_agent_step(
+    code = "visual-review",
+    location = "backend.generator.visual_review"
+)
 def visual_review(state: dict) -> dict:
     """
     Takes the screenshot and prompts the LLM to review the UI/UX of the site.
@@ -276,6 +429,10 @@ def visual_review(state: dict) -> dict:
     return {"visual_critic_report": critic_report}
 
 
+@trace_agent_step(
+    code = "pedagogical-review",
+    location = "backend.generator.pedagogical_review"
+)
 def pedagogical_review(state: dict) -> dict:
     """
     Takes the screenshot and prompts the LLM to review the pedagogical quality of the site.
@@ -304,6 +461,10 @@ def pedagogical_review(state: dict) -> dict:
     return {"pedagogical_critic_report": critic_report}
 
 
+@trace_agent_step(
+    code = "code-review",
+    location = "backend.generator.code_review"
+)
 def code_review(state: dict) -> dict:
     """
     Takes the code and console outputs and prompts the LLM to review the code for critical, production breaking errors.
@@ -335,6 +496,10 @@ def code_review(state: dict) -> dict:
     return {"code_critic_report": critic_report}
 
 
+@trace_agent_step(
+    code = "prepare-reviews",
+    location = "backend.generator.prep_review"
+)
 def prep_review(state: dict) -> dict:
     """
     Takes the code, runs eslint and playwright to generate console outputs and a screenshot.
@@ -461,9 +626,21 @@ graph.add_edge("Code Fixer", "preparing reviews")
 
 app = graph.compile(checkpointer = MemorySaver())
 
-def generate(topic: str, user_info: str = "", project_id: str = ""):
+def generate(
+        topic: str,
+        user_info: str = "",
+        project_id: str = "",
+        trace_id: str | None = None
+    ):
     # Provide the checkpointer with a required configurable key.
     logger.info("# # # Generating project: %s # # #", project_id)
+    generation_trace_id = trace_id or analytics_sdk.generate_trace_id()
+    generation_span = analytics_sdk.start_span(
+        code = "tutorial-generation",
+        trace_id = generation_trace_id
+    )
+    span_status = "failure"
+    span_details = {"project_id": project_id}
 
     try:
         thread_id = project_id or str(uuid.uuid4())
@@ -484,23 +661,40 @@ def generate(topic: str, user_info: str = "", project_id: str = ""):
                 "topic": topic, 
                 "user_info": user_info, 
                 "project_id": project_id, 
+                "trace_id": generation_trace_id,
+                "generation_span_id": generation_span.id if generation_span else None,
             },
             config = config
         )
         
         # Clean up the project from the tracker (this also sends "finished" event)
         tracker.delete_project(project_id)
-        
+
+        span_status = "success"
+        span_details["result"] = result.get("result", "unknown")
         return result
     except Exception as e:
         logger.exception("Error during generation")
+        if not is_analytics_exception_logged(error = e):
+            log_runtime_exception(
+                location = "backend.generator.generate",
+                error = e,
+                trace_id = generation_trace_id,
+                details = span_details
+            )
         # Log generation error to database
         if project_id:
             context = f"Topic: {topic}, User info: {user_info}"
             dbmod.save_error(project_id, f"Generation error: {str(e)}", context)
             # Abort and clean up (sends "aborted" event to subscribers)
             tracker.abort_project(project_id)
-        raise e
+        raise
+    finally:
+        analytics_sdk.end_span(
+            span = generation_span,
+            status = span_status,
+            details = span_details
+        )
 
 if __name__ == "__main__":
 
