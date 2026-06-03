@@ -39,3 +39,4 @@ playwright/
 backup/
 *.sh
 .env
+*.avif
