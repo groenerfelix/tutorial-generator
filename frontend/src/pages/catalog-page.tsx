@@ -9,18 +9,23 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "@/components/ui/empty"
 import { fetchProjects, type Project } from "@/lib/api"
+import { fetchExamples } from "@/lib/archive"
+import { useArchiveMode } from "@/lib/archive-mode"
 import { ProjectCard } from "@/components/project-card"
 
 
 export function CatalogPage() {
+  const { archiveMode, ready: archiveReady } = useArchiveMode()
   const [projects, setProjects] = useState<Project[]>([])
   const [query, setQuery] = useState("")
   const [debounced, setDebounced] = useState("")
   const [includeFailures, setIncludeFailures] = useState(false)
 
   useEffect(() => {
+    if (!archiveReady) return
     let mounted = true
-    fetchProjects()
+    const loader = archiveMode ? fetchExamples() : fetchProjects()
+    loader
       .then((data) => {
         if (mounted) setProjects(data)
       })
@@ -28,7 +33,7 @@ export function CatalogPage() {
     return () => {
       mounted = false
     }
-  }, [])
+  }, [archiveMode, archiveReady])
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query), 100)
@@ -60,7 +65,11 @@ export function CatalogPage() {
     <div id="start" className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-10 px-6 py-16">
       <header className="space-y-3">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Catalog</h1>
-        <p className="text-muted-foreground">Look through previously generated tutorials.</p>
+        <p className="text-muted-foreground">
+          {archiveMode
+            ? "Browse curated example tutorials from this archived demo."
+            : "Look through previously generated tutorials."}
+        </p>
       </header>
 
       <section className="flex w-full items-center gap-4 flex-col sm:flex-row">
@@ -72,17 +81,19 @@ export function CatalogPage() {
             </InputGroupAddon>
           </InputGroup>
         </div>
-        <div className="flex items-center gap-2">
-          <Checkbox 
-            id="include-failures" 
-            className="cursor-pointer"
-            checked={includeFailures} 
-            onCheckedChange={(checked) => setIncludeFailures(checked === true)} 
-          />
-          <Label htmlFor="include-failures" className="text-sm text-muted-foreground cursor-pointer">
-            Include failed generations
-          </Label>
-        </div>
+        {!archiveMode && (
+          <div className="flex items-center gap-2">
+            <Checkbox 
+              id="include-failures" 
+              className="cursor-pointer"
+              checked={includeFailures} 
+              onCheckedChange={(checked) => setIncludeFailures(checked === true)} 
+            />
+            <Label htmlFor="include-failures" className="text-sm text-muted-foreground cursor-pointer">
+              Include failed generations
+            </Label>
+          </div>
+        )}
       </section>
 
       <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 pb-16">

@@ -13,7 +13,9 @@ dist-ssr
 *.local
 
 # Editor directories and files
-.vscode/*
+.vscode
+.agents
+.cursor
 !.vscode/extensions.json
 .idea
 .DS_Store
@@ -34,9 +36,13 @@ Plan.md
 AGENTS.md
 **/*.db
 test*
+!frontend/public/examples/
+!frontend/public/examples/**
 venv/
 playwright/
 backup/
 *.sh
 .env
 *.avif
+legacy_tutorials
+prod_tutorials

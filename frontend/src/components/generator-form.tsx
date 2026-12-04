@@ -1,16 +1,22 @@
 import { useState, useEffect, useRef } from "react"
-import { useNavigate } from "react-router-dom"
-import { Sparkles, AlertCircle } from "lucide-react"
+import { Link, useNavigate } from "react-router-dom"
+import { Sparkles, AlertCircle, Archive } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Spinner } from "@/components/ui/spinner"
-import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Field, FieldLabel, FieldContent, FieldDescription } from "@/components/ui/field"
 import { generateProject } from "@/lib/api"
 
-export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: string }) {
+export default function GeneratorForm({
+  initialTopic = "",
+  archived = false,
+}: {
+  initialTopic?: string
+  archived?: boolean
+}) {
   const [topic, setTopic] = useState(initialTopic)
   const [userInfo, setUserInfo] = useState("")
   const [loading, setLoading] = useState(false)
@@ -51,6 +57,7 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
   }, [])
 
   async function onGenerate() {
+    if (archived) return
     setError(null)
     if (!topic.trim()) {
       setError("Please enter a topic.")
@@ -103,13 +110,14 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
               placeholder=""
               className="h-12 text-lg border-primary focus-visible:ring-primary"
               value={topic}
+              disabled={archived}
               onChange={(e) => setTopic(e.target.value)}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
             />
 
             {/* animated suggestion overlay: static prefix + rotating topic */}
-            {!topic && !focused && (
+            {!archived && !topic && !focused && (
               <span
                 aria-hidden="true"
                 className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none flex items-center flex-wrap"
@@ -124,28 +132,38 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
                 </span>
               </span>
             )}
+            {archived && !topic && (
+              <span
+                aria-hidden="true"
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+              >
+                Generation disabled
+              </span>
+            )}
           </div>
         </FieldContent>
       </Field>
 
       <div
         className={`space-y-4 transition-all duration-500 ease-in-out ${
-          topic ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4 pointer-events-none"
+          archived || topic ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-4 pointer-events-none"
         }`}
       >
-        <Field>
-          <FieldLabel className="sr-only">Additional Info</FieldLabel>
-          <FieldContent>
-            <Textarea
-              placeholder="(Optional) Add additional information about yourself such as goals, interests, education"
-              className="min-h-30 text-base resize-none"
-              disabled={!topic}
-              value={userInfo}
-              onChange={(e) => setUserInfo(e.target.value)}
-            />
-            <FieldDescription className="text-center">This will take a couple of minutes. Your project will be public!</FieldDescription>
-          </FieldContent>
-        </Field>
+        {!archived && (
+          <Field>
+            <FieldLabel className="sr-only">Additional Info</FieldLabel>
+            <FieldContent>
+              <Textarea
+                placeholder="(Optional) Add additional information about yourself such as goals, interests, education"
+                className="min-h-30 text-base resize-none"
+                disabled={!topic}
+                value={userInfo}
+                onChange={(e) => setUserInfo(e.target.value)}
+              />
+              <FieldDescription className="text-center">This will take a couple of minutes. Your project will be public!</FieldDescription>
+            </FieldContent>
+          </Field>
+        )}
 
         {error && (
           <Alert variant="destructive">
@@ -154,11 +172,21 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
           </Alert>
         )}
 
-        <Button size="lg" className="w-full text-lg h-12" disabled={!topic || loading} onClick={onGenerate}>
+        <Button
+          size="lg"
+          className="w-full text-lg h-12"
+          disabled={archived || !topic || loading}
+          onClick={onGenerate}
+        >
           {loading ? (
             <>
               <Spinner className="mr-2 h-5 w-5" />
               Generating...
+            </>
+          ) : archived ? (
+            <>
+              Generation archived
+              <Archive className="ml-2 h-5 w-5" />
             </>
           ) : (
             <>
@@ -168,6 +196,18 @@ export default function GeneratorForm({ initialTopic = "" }: { initialTopic?: st
           )}
         </Button>
       </div>
+      {archived && (
+        <Alert className="text-left border-amber-400">
+          <Archive className="h-4 w-4" />
+          <AlertTitle>This demo has been archived</AlertTitle>
+          <AlertDescription>
+            Live generation is turned off. Find examples of generated tutorials below or in the {" "}
+            <Link to="/catalog" className="text-primary underline underline-offset-4">
+              catalog
+            </Link>.
+          </AlertDescription>
+        </Alert>
+      )}
     </div>
   )
 }

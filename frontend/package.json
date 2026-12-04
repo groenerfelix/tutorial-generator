@@ -8,8 +8,11 @@
     "avif": "node scripts/avif.mjs public/images",
     "prebuild": "npm run avif",
     "build": "tsc -b && vite build",
+    "prebuild:archive": "npm run avif",
+    "build:archive": "tsc -b && vite build --mode archive && node scripts/spa-github-pages.mjs",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "preview:archive": "vite preview --mode=archive"
   },
   "dependencies": {
     "@base-ui/react": "^1.0.0",

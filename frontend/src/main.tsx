@@ -4,11 +4,16 @@ import { BrowserRouter } from "react-router-dom"
 
 import "./index.css"
 import App from "./App.tsx"
+import { ArchiveModeProvider } from "@/lib/archive-mode"
+
+const basename = import.meta.env.BASE_URL.replace(/\/$/, "") || undefined
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
+    <BrowserRouter basename={basename}>
+      <ArchiveModeProvider>
+        <App />
+      </ArchiveModeProvider>
     </BrowserRouter>
   </StrictMode>
 )

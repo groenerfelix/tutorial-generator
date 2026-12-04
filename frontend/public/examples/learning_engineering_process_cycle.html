@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<meta name="color-scheme" content="dark">
+	<title>Learning Engineering: The Process Cycle</title>
+
+	<style>
+		:root {
+			--bg-darker: oklch(0.15 0 0);
+			--bg-base: oklch(0.20 0 0);
+			--bg-lighter: oklch(1 0 0 / 10%);
+			--text-primary: oklch(0.985 0 0);
+			--text-muted: oklch(0.708 0 0);
+			--accent-primary: oklch(0.61 0.16 146);
+			--accent-secondary: oklch(0.77 0.16 100);
+			--negative: oklch(0.6 0.18 25);
+			--positive: var(--accent-primary);
+			--radius: 12px;
+			--gap: 20px;
+			--max-width: 800px;
+			--font-inter: 'Inter', system-ui, -apple-system, sans-serif;
+		}
+
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+		html, body { height: 100%; background: var(--bg-darker); scroll-behavior: smooth; }
+		body {
+			font-family: var(--font-inter);
+			color: var(--text-primary);
+			line-height: 1.6;
+		}
+
+		h1, h2, h3 { margin-left: auto; margin-right: auto; text-align: center; }
+		p { max-width: 85%; margin: 16px auto; color: var(--text-muted); font-size: 1.1rem; }
+		strong { color: var(--accent-primary); font-weight: 600; }
+
+		main { width: 100vw; max-width: 1000px; margin: 0 auto; padding-bottom: 100px; }
+
+		section {
+			max-width: var(--max-width);
+			margin: 80px auto;
+			padding: 40px 20px;
+			border-bottom: 1px solid var(--bg-lighter);
+			opacity: 0.4;
+			transition: opacity 0.5s ease;
+		}
+		section.active { opacity: 1; }
+
+		.card { 
+			padding: 32px;
+			background: var(--bg-base);
+			border: 1px solid var(--bg-lighter);
+			border-radius: var(--radius);
+			margin: 30px auto;
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+			gap: var(--gap);
+		}
+
+		/* --- CYCLE VISUALIZER --- */
+		.cycle-container {
+			display: flex;
+			justify-content: center;
+			margin: 40px 0;
+		}
+		.cycle-svg { width: 300px; height: 300px; overflow: visible; }
+		.phase-node { fill: var(--bg-base); stroke: var(--text-muted); stroke-width: 2; transition: all 0.4s ease; }
+		.phase-node.active { stroke: var(--accent-primary); fill: oklch(0.61 0.16 146 / 10%); stroke-width: 4; filter: drop-shadow(0 0 8px var(--accent-primary)); }
+		.phase-text { fill: var(--text-muted); font-size: 12px; font-weight: 600; pointer-events: none; transition: fill 0.4s ease; }
+		.phase-text.active { fill: var(--text-primary); }
+		.cycle-line { stroke: var(--bg-lighter); stroke-width: 2; fill: none; }
+
+		/* --- INTERACTIVE ELEMENTS --- */
+		.option-list { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+		.option-btn {
+			background: var(--bg-darker);
+			border: 1px solid var(--bg-lighter);
+			padding: 16px;
+			border-radius: var(--radius);
+			color: var(--text-primary);
+			cursor: pointer;
+			text-align: left;
+			transition: all 0.2s ease;
+		}
+		.option-btn:hover { border-color: var(--accent-primary); }
+		.option-btn.correct { border-color: var(--positive); background: oklch(0.61 0.16 146 / 5%); }
+		.option-btn.wrong { border-color: var(--negative); }
+
+		.intervention-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+			gap: 16px;
+			width: 100%;
+		}
+		.int-card {
+			background: var(--bg-darker);
+			border: 1px solid var(--bg-lighter);
+			padding: 20px;
+			border-radius: var(--radius);
+			cursor: pointer;
+			transition: transform 0.2s ease, border-color 0.2s ease;
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+		.int-card:hover { transform: translateY(-4px); border-color: var(--accent-primary); }
+		.int-card.selected { border-color: var(--accent-primary); background: oklch(0.61 0.16 146 / 5%); }
+
+		.meter-container { width: 100%; background: var(--bg-darker); height: 12px; border-radius: 6px; overflow: hidden; margin-top: 10px; }
+		#load-bar { height: 100%; width: 0%; background: var(--accent-primary); transition: width 0.5s ease, background-color 0.5s ease; }
+
+		/* --- CHART --- */
+		.chart-container { width: 100%; height: 250px; position: relative; margin-top: 20px; }
+		.chart-svg { width: 100%; height: 100%; }
+		.chart-line { fill: none; stroke-width: 3; stroke-linecap: round; transition: d 0.8s ease; }
+		.chart-label { font-size: 10px; fill: var(--text-muted); }
+
+		/* --- HERO --- */
+		#hero {
+			padding: 100px 20px 40px 20px;
+			text-align: center;
+		}
+		#hero h1 { font-size: 4rem; line-height: 1; margin-bottom: 20px; }
+		#hero p { font-size: 1.4rem; color: var(--text-muted); }
+
+		.feedback-text { font-size: 0.9rem; min-height: 1.2em; transition: color 0.3s; }
+
+		textarea {
+			width: 100%;
+			background: var(--bg-darker);
+			border: 1px solid var(--bg-lighter);
+			border-radius: var(--radius);
+			padding: 15px;
+			color: var(--text-primary);
+			font-family: inherit;
+			resize: vertical;
+			min-height: 100px;
+		}
+
+		.button-primary {
+			background: var(--accent-primary);
+			color: var(--bg-darker);
+			border: none;
+			padding: 14px 28px;
+			border-radius: var(--radius);
+			font-weight: 700;
+			cursor: pointer;
+			align-self: center;
+			transition: opacity 0.2s;
+		}
+		.button-primary:hover { opacity: 0.9; }
+		.button-primary:disabled { opacity: 0.3; cursor: not-allowed; }
+
+		.hidden { display: none; }
+	</style>
+</head>
+<body>
+
+	<div id="hero">
+		<div class="hero-content">
+			<h1 id="tutorial-title">Learning <strong>Engineering</strong></h1>
+			<p id="tutorial-tagline">Master the data-driven loop that transforms education from a static product into a dynamic science.</p>
+		</div>
+	</div>
+
+<main>
+
+	<!-- STEP 1: THE BIG PICTURE -->
+	<section id="step1" class="active">
+		<h2>1. It’s a Loop, Not a Line</h2>
+		<p>Have you ever taken a course that felt "off"? Maybe the videos were too long, or the quizzes didn't match the lessons. Usually, these courses are built once and never changed. <strong>Learning Engineering</strong> changes that. It treats education like an engineering problem: we build, we measure, and we fix.</p>
+		
+		<div class="cycle-container">
+			<svg class="cycle-svg" viewBox="0 0 200 200">
+				<!-- Connection Lines -->
+				<path class="cycle-line" d="M 100,30 A 70,70 0 1,1 99.9,30" />
+				
+				<!-- Nodes -->
+				<circle id="node-identify" class="phase-node" cx="100" cy="30" r="15" />
+				<circle id="node-design" class="phase-node" cx="170" cy="80" r="15" />
+				<circle id="node-implement" class="phase-node" cx="140" cy="160" r="15" />
+				<circle id="node-evaluate" class="phase-node" cx="60" cy="160" r="15" />
+				<circle id="node-iterate" class="phase-node" cx="30" cy="80" r="15" />
+
+				<!-- Labels -->
+				<text class="phase-text" x="100" y="10" text-anchor="middle">IDENTIFY</text>
+				<text class="phase-text" x="185" y="85" text-anchor="start">DESIGN</text>
+				<text class="phase-text" x="150" y="180" text-anchor="start">IMPLEMENT</text>
+				<text class="phase-text" x="50" y="180" text-anchor="end">EVALUATE</text>
+				<text class="phase-text" x="15" y="85" text-anchor="end">ITERATE</text>
+			</svg>
+		</div>
+		<p>The Learning Engineering Process Cycle is a continuous loop. You don't just finish a project; you start the next version of it based on what you learned.</p>
+	</section>
+
+	<!-- STEP 2: IDENTIFY -->
+	<section id="step2">
+		<h2>2. Phase 1: Identify the Challenge</h2>
+		<p>Every cycle starts with a problem. You can't fix everything at once, so you must identify a specific <strong>Learning Gap</strong>. Imagine you are the engineer for a "Basic Python" course. You notice that 40% of students quit during the "Loops" chapter.</p>
+		
+		<div class="card">
+			<h3>Define the Problem</h3>
+			<p>Which of these sounds like a measurable engineering goal?</p>
+			<div class="option-list">
+				<button class="option-btn" onclick="checkProblem(0, this)">"Students find loops boring."</button>
+				<button class="option-btn" onclick="checkProblem(1, this)">"Students are failing the 'For-Loop' quiz at a rate of 50%."</button>
+				<button class="option-btn" onclick="checkProblem(2, this)">"I want to make the course better."</button>
+			</div>
+			<p id="problem-feedback" class="feedback-text"></p>
+		</div>
+	</section>
+
+	<!-- STEP 3: DESIGN -->
+	<section id="step3">
+		<h2>3. Phase 2: Design the Solution</h2>
+		<p>Now that you've identified the gap (<strong><span id="selected-problem-text">...</span></strong>), you need to design a solution based on <strong>Learning Science</strong>. Instead of guessing, we use proven principles like "Scaffolding" or "Immediate Feedback."</p>
+		
+		<div class="card">
+			<h3>Choose Your Intervention</h3>
+			<p>Select a strategy to see its impact on <strong>Cognitive Load</strong>.</p>
+			<div class="intervention-grid">
+				<div class="int-card" onclick="selectIntervention('pdf', 90, this)">
+					<strong>20-Page PDF</strong>
+					<span>Comprehensive manual covering every loop edge case.</span>
+				</div>
+				<div class="int-card" onclick="selectIntervention('widget', 45, this)">
+					<strong>Code-Along Widget</strong>
+					<span>Interactive sandbox with step-by-step hints.</span>
+				</div>
+				<div class="int-card" onclick="selectIntervention('video', 20, this)">
+					<strong>30s Summary</strong>
+					<span>A quick high-level video overview.</span>
+				</div>
+			</div>
+			
+			<div style="width: 100%;">
+				<div style="display: flex; justify-content: space-between; font-size: 0.8rem;">
+					<span>Cognitive Load</span>
+					<span id="load-value">0%</span>
+				</div>
+				<div class="meter-container">
+					<div id="load-bar"></div>
+				</div>
+			</div>
+			<button id="confirm-design" class="button-primary" disabled onclick="confirmDesign()">Select This Design</button>
+		</div>
+	</section>
+
+	<!-- STEP 4: EVALUATE -->
+	<section id="step4">
+		<h2>4. Phase 3 & 4: Implement & Evaluate</h2>
+		<p>You’ve deployed your <strong><span id="selected-intervention-name">intervention</span></strong>. Now, the data starts rolling in. In the <strong>Implement</strong> phase, we deliver the content. In the <strong>Evaluate</strong> phase, we look at the results.</p>
+		
+		<div class="card">
+			<h3>Data Dashboard</h3>
+			<p>Comparing the original course vs. your engineered version.</p>
+			
+			<div class="chart-container">
+				<svg class="chart-svg" id="evalChart" viewBox="0 0 400 200">
+					<!-- Grid Lines -->
+					<line x1="40" y1="20" x2="40" y2="180" stroke="var(--bg-lighter)" />
+					<line x1="40" y1="180" x2="380" y2="180" stroke="var(--bg-lighter)" />
+					
+					<!-- Labels -->
+					<text x="20" y="100" class="chart-label" transform="rotate(-90 20,100)">Score %</text>
+					<text x="210" y="195" class="chart-label">Course Timeline (Weeks)</text>
+
+					<!-- Original Line -->
+					<path id="line-original" class="chart-line" stroke="var(--text-muted)" d="M 40,120 L 100,115 L 160,125 L 220,120 L 280,125 L 340,122" />
+					<!-- Engineered Line -->
+					<path id="line-engineered" class="chart-line" stroke="var(--accent-primary)" d="M 40,120 L 100,115 L 160,125 L 160,125 L 160,125 L 160,125" />
+					
+					<line x1="160" y1="20" x2="160" y2="180" stroke="var(--accent-secondary)" stroke-dasharray="4" />
+					<text x="165" y="35" class="chart-label" fill="var(--accent-secondary)">Intervention</text>
+				</svg>
+			</div>
+			
+			<div style="display: flex; gap: 10px; justify-content: center;">
+				<button class="option-btn" style="padding: 8px 16px;" onclick="updateChart('scores')">Quiz Scores</button>
+				<button class="option-btn" style="padding: 8px 16px;" onclick="updateChart('time')">Engagement Time</button>
+			</div>
+		</div>
+	</section>
+
+	<!-- STEP 5: ITERATE -->
+	<section id="step5">
+		<h2>5. Phase 5: Iterate (Closing the Loop)</h2>
+		<p>The data shows that scores went up! But look closely: students are now spending <strong>too much time</strong> on the widget, causing them to finish the rest of the course late. This is where the magic happens. We <strong>Iterate</strong>.</p>
+		
+		<div class="card">
+			<h3>Your Next Move</h3>
+			<p>Based on the new data, how do we refine the cycle?</p>
+			<div class="option-list">
+				<button class="option-btn" onclick="iterate(0)">Re-design the widget to be faster.</button>
+				<button class="option-btn" onclick="iterate(1)">Delete the widget and go back to the old way.</button>
+				<button class="option-btn" onclick="iterate(2)">Move the widget to the end of the course.</button>
+			</div>
+		</div>
+	</section>
+
+	<!-- STEP 6: REFLECTION -->
+	<section id="step6">
+		<h2>6. Reflection: You are the Engineer</h2>
+		<p>You’ve just completed one full turn of the Learning Engineering Process Cycle. You identified a gap, designed a science-based fix, measured the results, and prepared to go again.</p>
+		
+		<div class="card">
+			<h3>Personal Application</h3>
+			<p>Think about a skill you recently tried to learn. What was the "Data" that told you how you were doing? What would you change in your next "Cycle"?</p>
+			<textarea id="reflection-input" placeholder="Type your thoughts here..."></textarea>
+			<button class="button-primary" onclick="downloadReport()">Download My Process Map</button>
+		</div>
+	</section>
+
+</main>
+
+<script>
+	const state = {
+		currentPhase: 'identify',
+		problem: null,
+		intervention: null,
+		load: 0,
+		chartView: 'scores'
+	};
+
+	// --- PHASE HIGHLIGHTING ---
+	function updateCycleMap(phaseId) {
+		document.querySelectorAll('.phase-node, .phase-text').forEach(el => el.classList.remove('active'));
+		document.getElementById(`node-${phaseId}`).classList.add('active');
+		// Find the text element - it's the next sibling in this SVG structure or we can select by text content
+		const texts = document.querySelectorAll('.phase-text');
+		texts.forEach(t => {
+			if(t.textContent.toLowerCase() === phaseId.toLowerCase()) t.classList.add('active');
+		});
+	}
+
+	// --- STEP 2: IDENTIFY ---
+	function checkProblem(index, btn) {
+		const feedback = document.getElementById('problem-feedback');
+		const btns = document.querySelectorAll('#step2 .option-btn');
+		btns.forEach(b => b.classList.remove('correct', 'wrong'));
+
+		if (index === 1) {
+			btn.classList.add('correct');
+			feedback.textContent = "Correct! This is specific and measurable.";
+			feedback.style.color = "var(--positive)";
+			state.problem = "High failure rate in For-Loops";
+			document.getElementById('selected-problem-text').textContent = state.problem;
+			unlockSection('step3');
+			updateCycleMap('design');
+		} else {
+			btn.classList.add('wrong');
+			feedback.textContent = "Too vague! Try to find something we can measure with data.";
+			feedback.style.color = "var(--negative)";
+		}
+	}
+
+	// --- STEP 3: DESIGN ---
+	function selectIntervention(type, load, element) {
+		state.intervention = type;
+		state.load = load;
+		
+		document.querySelectorAll('.int-card').forEach(c => c.classList.remove('selected'));
+		element.classList.add('selected');
+		
+		const bar = document.getElementById('load-bar');
+		const val = document.getElementById('load-value');
+		bar.style.width = load + '%';
+		val.textContent = load + '%';
+		
+		if(load > 70) bar.style.backgroundColor = "var(--negative)";
+		else if(load > 40) bar.style.backgroundColor = "var(--accent-secondary)";
+		else bar.style.backgroundColor = "var(--positive)";
+		
+		document.getElementById('confirm-design').disabled = false;
+	}
+
+	function confirmDesign() {
+		const names = { pdf: 'PDF Manual', widget: 'Interactive Widget', video: 'Summary Video' };
+		document.getElementById('selected-intervention-name').textContent = names[state.intervention];
+		unlockSection('step4');
+		updateCycleMap('implement');
+		updateChart('scores');
+	}
+
+	// --- STEP 4: EVALUATE ---
+	function updateChart(view) {
+		state.chartView = view;
+		const path = document.getElementById('line-engineered');
+		
+		// Base points: M 40,120 L 100,115 L 160,125
+		// Intervention starts at x=160
+		let d = "M 40,120 L 100,115 L 160,125 ";
+		
+		if (view === 'scores') {
+			if (state.intervention === 'widget') d += "L 220,70 L 280,40 L 340,30";
+			else if (state.intervention === 'video') d += "L 220,100 L 280,90 L 340,85";
+			else d += "L 220,120 L 280,115 L 340,110";
+		} else {
+			// Engagement Time
+			if (state.intervention === 'widget') d += "L 220,50 L 280,30 L 340,20"; // High time
+			else if (state.intervention === 'video') d += "L 220,130 L 280,135 L 340,130";
+			else d += "L 220,110 L 280,100 L 340,105";
+		}
+		
+		path.setAttribute('d', d);
+		unlockSection('step5');
+		updateCycleMap('evaluate');
+	}
+
+	// --- STEP 5: ITERATE ---
+	function iterate(choice) {
+		updateCycleMap('iterate');
+		setTimeout(() => {
+			alert("Looping back! New Problem Identified: Student Time Management. Starting Cycle #2...");
+			window.scrollTo(0, 0);
+			updateCycleMap('identify');
+			unlockSection('step6');
+		}, 500);
+	}
+
+	// --- UTILS ---
+	function unlockSection(id) {
+		const sec = document.getElementById(id);
+		sec.classList.add('active');
+	}
+
+	function downloadReport() {
+		const reflection = document.getElementById('reflection-input').value;
+		const report = `
+LEARNING ENGINEERING REPORT
+---------------------------
+Problem: ${state.problem}
+Intervention: ${state.intervention}
+Cognitive Load: ${state.load}%
+Reflection: ${reflection}
+		`;
+		const blob = new Blob([report], { type: 'text/plain' });
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = 'learning-engineering-process.txt';
+		a.click();
+	}
+
+	// Initialize
+	updateCycleMap('identify');
+</script>
+</body>
+</html>

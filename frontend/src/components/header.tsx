@@ -3,10 +3,12 @@ import { Link, useNavigate } from "react-router-dom"
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { useArchiveMode } from "@/lib/archive-mode"
 
 const Header: React.FC = () => {
     const navigate = useNavigate()
     const [open, setOpen] = useState(false)
+    const { archiveMode } = useArchiveMode()
 
     const goTo = (url:string, sectionId:string) => {
         navigate(
@@ -52,12 +54,16 @@ const Header: React.FC = () => {
                     <Link to="/catalog" onClick={() => goTo("/catalog", "start")} className="transition hover:text-foreground">
                         Explore Tutorials
                     </Link>
-                    <Separator orientation="vertical" />
-                    <Button asChild variant="outline" className="px-4">
-                        <Link to="/dashboard" className="transition hover:text-foreground">
-                            Dashboard
-                        </Link>
-                    </Button>
+                    {!archiveMode && (
+                        <>
+                            <Separator orientation="vertical" />
+                            <Button asChild variant="outline" className="px-4">
+                                <Link to="/dashboard" className="transition hover:text-foreground">
+                                    Dashboard
+                                </Link>
+                            </Button>
+                        </>
+                    )}
                 </div>
 
                 <button
@@ -87,12 +93,16 @@ const Header: React.FC = () => {
                         <button onClick={() => { setOpen(false); goTo("/", "how-it-works") }} className="transition hover:text-foreground">
                             About
                         </button>
-                        <Separator orientation="horizontal" />
-                        <Button asChild variant="outline">
-                            <Link to="/dashboard" onClick={() => setOpen(false)} className="transition hover:text-foreground">
-                                Dashboard
-                            </Link>
-                        </Button>
+                        {!archiveMode && (
+                            <>
+                                <Separator orientation="horizontal" />
+                                <Button asChild variant="outline">
+                                    <Link to="/dashboard" onClick={() => setOpen(false)} className="transition hover:text-foreground">
+                                        Dashboard
+                                    </Link>
+                                </Button>
+                            </>
+                        )}
                     </div>
                 </div>
             )}

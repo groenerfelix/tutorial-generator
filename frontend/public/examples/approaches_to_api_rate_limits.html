@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<meta name="color-scheme" content="dark">
+	<title>Mastering API Rate Limiting</title>
+
+	<style>
+		:root {
+			--bg-darker: oklch(0.15 0 0);
+			--bg-base: oklch(0.20 0 0);
+			--bg-lighter: oklch(1 0 0 / 10%);
+			--text-primary: oklch(0.985 0 0);
+			--text-muted: oklch(0.708 0 0);
+			--accent-primary: oklch(0.61 0.16 146);
+			--accent-secondary: oklch(0.77 0.16 100);
+			--negative: oklch(0.62 0.21 25);
+			--positive: var(--accent-primary);
+			--radius: 12px;
+			--gap: 20px;
+			--max-width: 800px;
+			--font-inter: 'Inter', system-ui, -apple-system, sans-serif;
+		}
+
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+		html,body { height: 100%; width: 100%; background: var(--bg-darker); scroll-behavior: smooth; }
+		body {
+			margin: 0;
+			font-family: var(--font-inter);
+			color: var(--text-primary);
+			-webkit-font-smoothing: antialiased;
+			line-height: 1.6;
+		}
+
+		h1, h2, h3 { max-width: 100%; margin-bottom: 1rem; }
+		p, ul { margin-bottom: 1.25rem; color: var(--text-muted); }
+		strong { color: var(--accent-primary); font-weight: 600; }
+
+		main { width: 100%; max-width: 1000px; margin: 0 auto; padding: 0 20px; }
+
+		section {
+			max-width: var(--max-width);
+			margin: 80px auto; 
+			padding-bottom: 40px;
+			border-bottom: 1px solid var(--bg-lighter);
+        }
+
+        .card { 
+			padding: 32px;
+			background: var(--bg-base);
+			border: 1px solid var(--bg-lighter);
+            border-radius: var(--radius);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+			gap: var(--gap);
+			margin-top: 30px;
+			position: relative;
+			overflow: hidden;
+		}
+
+		.button {
+			background-color: transparent;
+			color: var(--text-primary);
+			border: 2px solid var(--accent-primary);
+			border-radius: var(--radius);
+			padding: 14px 28px;
+			font-size: 16px;
+			font-weight: 700;
+			cursor: pointer;
+			transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+			text-transform: uppercase;
+			letter-spacing: 0.5px;
+		}
+
+		.button:hover:not(:disabled) {
+			background: var(--accent-primary);
+			color: var(--bg-darker);
+			transform: translateY(-2px);
+			box-shadow: 0 4px 20px oklch(0.61 0.16 146 / 30%);
+		}
+
+		.button:active:not(:disabled) { transform: translateY(0); }
+		.button:disabled { opacity: 0.3; cursor: not-allowed; border-color: var(--text-muted); color: var(--text-muted); }
+
+		/* --- VISUALIZERS --- */
+		.meter-container {
+			width: 100%;
+			height: 30px;
+			background: var(--bg-darker);
+			border-radius: 15px;
+			border: 1px solid var(--bg-lighter);
+			overflow: hidden;
+			position: relative;
+		}
+		.meter-fill {
+			height: 100%;
+			width: 0%;
+			background: var(--accent-primary);
+			transition: width 0.3s ease, background-color 0.3s ease;
+		}
+		.meter-fill.danger { background: var(--negative); }
+
+		.log-window {
+			width: 100%;
+			height: 120px;
+			background: var(--bg-darker);
+			border-radius: var(--radius);
+			padding: 12px;
+			font-family: monospace;
+			font-size: 0.9rem;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column-reverse;
+			gap: 4px;
+			border: 1px solid var(--bg-lighter);
+		}
+		.log-entry { display: flex; justify-content: space-between; }
+		.log-ok { color: var(--accent-primary); }
+		.log-err { color: var(--negative); }
+
+		/* Bucket Visuals */
+		.bucket-container {
+			width: 120px;
+			height: 150px;
+			border: 4px solid var(--text-muted);
+			border-top: none;
+			border-radius: 0 0 20px 20px;
+			position: relative;
+			display: flex;
+			flex-direction: column-reverse;
+			align-items: center;
+			padding: 10px;
+			gap: 8px;
+		}
+		.token {
+			width: 80px;
+			height: 15px;
+			background: var(--accent-secondary);
+			border-radius: 10px;
+			animation: dropIn 0.3s ease-out;
+		}
+		@keyframes dropIn { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+		/* Funnel Visuals */
+		.funnel-container {
+			width: 140px;
+			height: 160px;
+			position: relative;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+		}
+		.funnel-top {
+			width: 120px;
+			height: 80px;
+			border: 3px solid var(--text-muted);
+			border-top: none;
+			clip-path: polygon(0% 0%, 100% 0%, 60% 100%, 40% 100%);
+			background: var(--bg-lighter);
+			display: flex;
+			flex-direction: column-reverse;
+			align-items: center;
+			padding-bottom: 5px;
+		}
+		.funnel-spout {
+			width: 24px;
+			height: 40px;
+			border: 3px solid var(--text-muted);
+			border-top: none;
+		}
+		.drop {
+			width: 12px;
+			height: 12px;
+			background: var(--accent-primary);
+			border-radius: 50%;
+			margin: 2px;
+		}
+		.dripping {
+			position: absolute;
+			bottom: -20px;
+			animation: dripDown 1s infinite linear;
+		}
+		@keyframes dripDown { 
+			0% { transform: translateY(0); opacity: 1; }
+			100% { transform: translateY(40px); opacity: 0; }
+		}
+
+		/* Hero */
+        #hero {
+			padding: 100px 20px 40px 20px;
+            display: flex;
+            align-items: center;
+			justify-content: center;
+    		max-width: 1000px;
+			margin: auto;
+			text-align: center;
+        }
+        .hero-content h1 { font-size: 4rem; line-height: 1; margin-bottom: 20px; }
+        .hero-content p { font-size: 1.4rem; color: var(--text-muted); max-width: 700px; margin: auto; }
+
+		.stat-grid {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			width: 100%;
+			gap: 10px;
+			text-align: center;
+		}
+		.stat-box { background: var(--bg-darker); padding: 15px; border-radius: var(--radius); border: 1px solid var(--bg-lighter); }
+		.stat-val { font-size: 1.5rem; font-weight: 800; color: var(--accent-primary); }
+		.stat-label { font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); }
+
+		.toggle-container {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			background: var(--bg-darker);
+			padding: 8px 16px;
+			border-radius: 30px;
+			border: 1px solid var(--bg-lighter);
+		}
+
+		/* Responsive */
+		@media (max-width: 600px) {
+			.hero-content h1 { font-size: 2.5rem; }
+			.card { padding: 20px; }
+		}
+	</style>
+</head>
+<body>
+
+	<div id="hero">
+		<div class="hero-content">
+			<h1 id="tutorial-title">Mastering <strong>API Rate Limiting</strong></h1>
+			<p id="tutorial-tagline">A hands-on guide to protecting your infrastructure from traffic surges and malicious actors.</p>
+		</div>
+	</div>
+
+<main>
+
+	<section id="why-limit">
+		<h2>1. Why do we limit?</h2>
+		<p>Imagine you run a popular pizza shop. You can only bake 10 pizzas an hour. If 100 people show up at once demanding pizza, your oven will break, and your chefs will quit.</p>
+		<p>APIs are the same. A server has limited "ingredients" (CPU, Memory, Database connections). <strong>Rate limiting</strong> protects the server from crashing and ensures one "greedy" user doesn't slow down the experience for everyone else.</p>
+		
+		<div class="card">
+			<h3>The Stress Test</h3>
+			<p>Try to "spam" the server below. Watch the load meter rise.</p>
+			
+			<div class="stat-grid">
+				<div class="stat-box">
+					<div class="stat-val" id="load-text">0%</div>
+					<div class="stat-label">Server Load</div>
+				</div>
+				<div class="stat-box">
+					<div class="stat-val" id="status-text">Healthy</div>
+					<div class="stat-label">System Status</div>
+				</div>
+			</div>
+
+			<div class="meter-container">
+				<div id="load-meter" class="meter-fill"></div>
+			</div>
+
+			<button class="button" id="btn-stress" onclick="stressServer()">Send Request</button>
+		</div>
+	</section>
+
+	<section id="fixed-window">
+		<h2>2. The Fixed Window</h2>
+		<p>The simplest way to stop the "crash" is the <strong>Fixed Window</strong> approach. We pick a timeframe (like 10 seconds) and allow a maximum number of requests (like 5). Once you hit 5, you have to wait until the clock resets.</p>
+		<p>Watch the timer below. Try to send 5 requests quickly. What happens to your 6th request? What happens the moment the timer hits zero?</p>
+
+		<div class="card">
+			<div class="stat-grid">
+				<div class="stat-box">
+					<div class="stat-val" id="fw-timer">10s</div>
+					<div class="stat-label">Window Reset</div>
+				</div>
+				<div class="stat-box">
+					<div class="stat-val" id="fw-count">5</div>
+					<div class="stat-label">Remaining</div>
+				</div>
+			</div>
+
+			<button class="button" id="btn-fw" onclick="fixedWindowRequest()">Send Request</button>
+
+			<div class="log-window" id="fw-log">
+				<div class="log-entry"><span>System initialized...</span></div>
+			</div>
+		</div>
+	</section>
+
+	<section id="token-bucket">
+		<h2>3. The Token Bucket</h2>
+		<p>The Fixed Window is a bit rigid. What if you want to allow users to save up their "allowance" and use it in a quick burst? Enter the <strong>Token Bucket</strong>.</p>
+		<ul>
+			<li>Imagine a bucket that holds "tokens."</li>
+			<li>Every request costs <strong>1 token</strong>.</li>
+			<li>The server adds a new token at a steady rate (e.g., 1 every 2s).</li>
+		</ul>
+		<p>If you stop clicking, your bucket fills up, allowing a "burst" of requests later. Try it: wait for the bucket to fill, then click rapidly!</p>
+
+		<div class="card">
+			<div class="bucket-container" id="token-bucket-visual">
+				<!-- Tokens injected here -->
+			</div>
+			<p id="tb-status">Bucket: 0/5 tokens</p>
+			<button class="button" id="btn-tb" onclick="tokenBucketRequest()">Send Request</button>
+		</div>
+	</section>
+
+	<section id="leaky-bucket">
+		<h2>4. The Leaky Bucket</h2>
+		<p>Sometimes, a server doesn't want "bursts" at all. It wants a perfectly steady stream of work. This is the <strong>Leaky Bucket</strong>.</p>
+		<p>Think of requests like water poured into a funnel. No matter how fast you pour, it only leaks out the bottom at a <strong>constant, steady drip</strong>. If the funnel fills up, the water overflows—those requests are discarded.</p>
+
+		<div class="card">
+			<div class="funnel-container">
+				<div class="funnel-top" id="funnel-visual">
+					<!-- Drops injected here -->
+				</div>
+				<div class="funnel-spout"></div>
+				<div class="drop dripping"></div>
+			</div>
+			<p id="lb-status">Queue: 0/5 requests</p>
+			<button class="button" id="btn-lb" onclick="leakyBucketRequest()">Send Request</button>
+		</div>
+	</section>
+
+	<section id="backoff">
+		<h2>5. Exponential Backoff</h2>
+		<p>When you hit a rate limit, the server sends back a <strong>429 Too Many Requests</strong> error. As a developer, how should your code react?</p>
+		<p>If you immediately try again, you'll likely hit the limit again. Instead, we use <strong>Exponential Backoff</strong>. You wait a little bit, then a little more, then even more, until the server is ready.</p>
+
+		<div class="card">
+			<div class="toggle-container">
+				<span>Mode:</span>
+				<strong id="backoff-mode-label">Immediate Retry</strong>
+				<button class="button" style="padding: 4px 12px; font-size: 12px;" onclick="toggleBackoff()">Toggle</button>
+			</div>
+
+			<button class="button" id="btn-retry" onclick="startRetrySimulation()">Start Auto-Retry</button>
+
+			<div class="log-window" id="retry-log">
+				<div class="log-entry"><span>Ready to simulate...</span></div>
+			</div>
+		</div>
+	</section>
+
+	<section id="summary">
+		<h2>Summary & Reflection</h2>
+		<p>You've just explored the three main pillars of API stability:</p>
+		<ul>
+			<li><strong>Fixed Window:</strong> Simple, but allows for "border bursts."</li>
+			<li><strong>Token Bucket:</strong> Great for allowing occasional bursts of speed.</li>
+			<li><strong>Leaky Bucket:</strong> Perfect for maintaining a steady, predictable flow.</li>
+		</ul>
+		<p><strong>Think about this:</strong> If you were building a messaging app like WhatsApp, which algorithm would you use to limit how many messages a user can send per second? Would you want to allow "bursts" if someone is pasting a long story, or would you want a strict "leaky" flow?</p>
+	</section>
+
+</main>
+
+<script>
+	// --- SECTION 1: STRESS TEST ---
+	let serverLoad = 0;
+	let isCrashed = false;
+	const loadMeter = document.getElementById('load-meter');
+	const loadText = document.getElementById('load-text');
+	const statusText = document.getElementById('status-text');
+	const btnStress = document.getElementById('btn-stress');
+
+	function stressServer() {
+		if (isCrashed) return;
+		serverLoad = Math.min(100, serverLoad + 10);
+		updateStressUI();
+		if (serverLoad >= 100) crashServer();
+	}
+
+	function updateStressUI() {
+		loadMeter.style.width = serverLoad + '%';
+		loadText.innerText = Math.floor(serverLoad) + '%';
+		if (serverLoad > 80) loadMeter.classList.add('danger');
+		else loadMeter.classList.remove('danger');
+	}
+
+	function crashServer() {
+		isCrashed = true;
+		statusText.innerText = "CRASHED!";
+		statusText.style.color = "var(--negative)";
+		btnStress.disabled = true;
+		btnStress.innerText = "Server Offline...";
+		setTimeout(() => {
+			isCrashed = false;
+			serverLoad = 0;
+			statusText.innerText = "Healthy";
+			statusText.style.color = "var(--accent-primary)";
+			btnStress.disabled = false;
+			btnStress.innerText = "Send Request";
+			updateStressUI();
+		}, 3000);
+	}
+
+	setInterval(() => {
+		if (!isCrashed && serverLoad > 0) {
+			serverLoad = Math.max(0, serverLoad - 2);
+			updateStressUI();
+		}
+	}, 1000);
+
+	// --- SECTION 2: FIXED WINDOW ---
+	let fwRemaining = 5;
+	let fwTime = 10;
+	const fwLog = document.getElementById('fw-log');
+	const fwTimerEl = document.getElementById('fw-timer');
+	const fwCountEl = document.getElementById('fw-count');
+
+	function addLog(el, msg, type) {
+		const entry = document.createElement('div');
+		entry.className = 'log-entry';
+		const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+		entry.innerHTML = `<span>${time}</span> <span class="${type === 'ok' ? 'log-ok' : 'log-err'}">${msg}</span>`;
+		el.prepend(entry);
+	}
+
+	function fixedWindowRequest() {
+		if (fwRemaining > 0) {
+			fwRemaining--;
+			addLog(fwLog, "200 OK", "ok");
+		} else {
+			addLog(fwLog, "429 Too Many Requests", "err");
+		}
+		fwCountEl.innerText = fwRemaining;
+	}
+
+	setInterval(() => {
+		fwTime--;
+		if (fwTime < 0) {
+			fwTime = 10;
+			fwRemaining = 5;
+			fwCountEl.innerText = fwRemaining;
+		}
+		fwTimerEl.innerText = fwTime + 's';
+		fwTimerEl.style.color = fwTime <= 2 ? 'var(--negative)' : 'var(--accent-primary)';
+	}, 1000);
+
+	// --- SECTION 3: TOKEN BUCKET ---
+	let tokens = 0;
+	const maxTokens = 5;
+	const tbVisual = document.getElementById('token-bucket-visual');
+	const tbStatus = document.getElementById('tb-status');
+	const btnTb = document.getElementById('btn-tb');
+
+	function updateTokenUI() {
+		tbVisual.innerHTML = '';
+		for (let i = 0; i < tokens; i++) {
+			const t = document.createElement('div');
+			t.className = 'token';
+			tbVisual.appendChild(t);
+		}
+		tbStatus.innerText = `Bucket: ${tokens}/${maxTokens} tokens`;
+		btnTb.innerText = tokens > 0 ? "Send Request" : "Out of Tokens!";
+		btnTb.style.borderColor = tokens > 0 ? "var(--accent-primary)" : "var(--negative)";
+	}
+
+	function tokenBucketRequest() {
+		if (tokens > 0) {
+			tokens--;
+			updateTokenUI();
+		}
+	}
+
+	setInterval(() => {
+		if (tokens < maxTokens) {
+			tokens++;
+			updateTokenUI();
+		}
+	}, 2000);
+
+	// --- SECTION 4: LEAKY BUCKET ---
+	let queue = 0;
+	const maxQueue = 5;
+	const lbVisual = document.getElementById('funnel-visual');
+	const lbStatus = document.getElementById('lb-status');
+
+	function updateLeakyUI() {
+		lbVisual.innerHTML = '';
+		for (let i = 0; i < queue; i++) {
+			const d = document.createElement('div');
+			d.className = 'drop';
+			lbVisual.appendChild(d);
+		}
+		lbStatus.innerText = `Queue: ${queue}/${maxQueue} requests`;
+	}
+
+	function leakyBucketRequest() {
+		if (queue < maxQueue) {
+			queue++;
+			updateLeakyUI();
+		} else {
+			// Overflow / 429
+			lbStatus.innerText = "429 Overflow!";
+			lbStatus.style.color = "var(--negative)";
+			setTimeout(() => { lbStatus.style.color = "var(--text-muted)"; updateLeakyUI(); }, 500);
+		}
+	}
+
+	setInterval(() => {
+		if (queue > 0) {
+			queue--;
+			updateLeakyUI();
+		}
+	}, 1500);
+
+	// --- SECTION 5: EXPONENTIAL BACKOFF ---
+	let useExponential = false;
+	let retryCount = 0;
+	let isRetrying = false;
+	const retryLog = document.getElementById('retry-log');
+	const backoffLabel = document.getElementById('backoff-mode-label');
+	const btnRetry = document.getElementById('btn-retry');
+
+	function toggleBackoff() {
+		useExponential = !useExponential;
+		backoffLabel.innerText = useExponential ? "Exponential Backoff" : "Immediate Retry";
+	}
+
+	async function startRetrySimulation() {
+		if (isRetrying) return;
+		isRetrying = true;
+		retryCount = 0;
+		btnRetry.disabled = true;
+		retryLog.innerHTML = '';
+		
+		// Simulate 4 attempts
+		for (let i = 0; i < 5; i++) {
+			addLog(retryLog, `Attempt ${i+1}: 429 Error`, "err");
+			
+			let delay;
+			if (useExponential) {
+				delay = Math.pow(2, i) * 1000;
+			} else {
+				delay = 500;
+			}
+			
+			if (i < 4) {
+				addLog(retryLog, `Waiting ${delay}ms...`, "muted");
+				await new Promise(r => setTimeout(r, delay));
+			}
+		}
+		
+		addLog(retryLog, "Simulation Finished", "ok");
+		isRetrying = false;
+		btnRetry.disabled = false;
+	}
+
+	// Initialize
+	updateTokenUI();
+	updateLeakyUI();
+</script>
+</body>
+</html>

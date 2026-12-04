@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<meta name="color-scheme" content="dark">
+	<title>The Flow of Logic: Interactive Gates</title>
+
+	<style>
+		:root {
+			--bg-darker: oklch(0.15 0 0);
+			--bg-base: oklch(0.20 0 0);
+			--bg-lighter: oklch(1 0 0 / 10%);
+			--text-primary: oklch(0.985 0 0);
+			--text-muted: oklch(0.708 0 0);
+			--accent-primary: oklch(0.61 0.16 146);
+			--accent-secondary: oklch(0.77 0.16 100);
+			--negative: oklch(0.5 0.16 24.5);
+			--positive: var(--accent-primary);
+			--radius: 12px;
+			--gap: 24px;
+			--max-width: 800px;
+			--font-inter: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+		}
+
+		/* Page base */
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+		html,body { height: 100%; background: var(--bg-darker); scroll-behavior: smooth; }
+		body {
+			margin: 0;
+			font-family: var(--font-inter);
+			color: var(--text-primary);
+			-webkit-font-smoothing:antialiased;
+			-moz-osx-font-smoothing:grayscale;
+			background-attachment: fixed;
+			overflow-x: hidden;
+		}
+
+		h1, h2, h3, h4 { max-width: 85%; margin-left: auto; margin-right: auto; }
+		p, ul { max-width: 85%; margin: 16px auto; line-height: 1.75; color: var(--text-muted); }
+		strong { color: var(--text-primary); font-weight: 600; }
+		code { background: var(--bg-lighter); padding: 2px 6px; border-radius: 4px; font-family: monospace; color: var(--accent-primary); }
+
+		main { width: 100vw; max-width: 1000px; margin: 0 auto; padding-bottom: 100px; }
+
+		section {
+			max-width: var(--max-width);
+			margin: 60px auto; 
+			padding: 40px 20px;
+			border-bottom: 1px solid var(--bg-lighter);
+        }
+
+        .card { 
+			padding: 40px;
+			max-width: 100%;
+			margin: 32px auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+			gap: var(--gap);
+			border: 1px solid var(--bg-lighter);
+            border-radius: var(--radius);
+            background: var(--bg-base);
+			transition: border-color 0.3s ease;
+		}
+
+		/* --- UI ELEMENTS --- */
+		.circuit-container {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 40px;
+			width: 100%;
+			flex-wrap: wrap;
+		}
+
+		.inputs { display: flex; flex-direction: column; gap: 20px; }
+
+		.switch-wrapper {
+			display: flex;
+			align-items: center;
+			gap: 12px;
+			cursor: pointer;
+			user-select: none;
+		}
+
+		.toggle {
+			width: 50px;
+			height: 26px;
+			background: var(--bg-darker);
+			border: 2px solid var(--text-muted);
+			border-radius: 20px;
+			position: relative;
+			transition: 0.3s;
+		}
+
+		.toggle::after {
+			content: '';
+			position: absolute;
+			width: 18px;
+			height: 18px;
+			background: var(--text-muted);
+			border-radius: 50%;
+			top: 2px;
+			left: 2px;
+			transition: 0.3s;
+		}
+
+		.switch-wrapper.active .toggle { border-color: var(--accent-primary); }
+		.switch-wrapper.active .toggle::after { transform: translateX(24px); background: var(--accent-primary); }
+		.switch-label { font-weight: 600; font-size: 0.9rem; color: var(--text-muted); }
+		.switch-wrapper.active .switch-label { color: var(--accent-primary); }
+
+		.gate-box {
+			width: 80px;
+			height: 80px;
+			border: 2px solid var(--text-muted);
+			border-radius: 8px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			font-weight: 800;
+			font-size: 1.2rem;
+			position: relative;
+		}
+
+		.gate-box::before, .gate-box::after {
+			content: '';
+			position: absolute;
+			height: 2px;
+			background: var(--text-muted);
+			width: 20px;
+		}
+		.gate-box::before { left: -22px; }
+		.gate-box::after { right: -22px; }
+
+		.lightbulb {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.bulb-icon {
+			width: 48px;
+			height: 48px;
+			fill: #333;
+			stroke: var(--text-muted);
+			stroke-width: 2;
+			transition: all 0.3s ease;
+		}
+
+		.bulb-icon.on {
+			fill: var(--accent-secondary);
+			stroke: var(--accent-secondary);
+			filter: drop-shadow(0 0 15px var(--accent-secondary));
+		}
+
+		.status-text { font-size: 0.8rem; font-weight: 700; letter-spacing: 1px; }
+		.status-text.on { color: var(--accent-secondary); }
+
+		/* --- TRUTH TABLE --- */
+		table {
+			width: 100%;
+			max-width: 400px;
+			border-collapse: collapse;
+			margin-top: 20px;
+			font-size: 0.9rem;
+		}
+
+		th { text-align: left; color: var(--text-muted); padding: 8px; border-bottom: 1px solid var(--bg-lighter); }
+		td { padding: 12px 8px; border-bottom: 1px solid var(--bg-lighter); transition: background 0.3s; }
+		
+		tr.active-row td {
+			background: oklch(0.61 0.16 146 / 15%);
+			color: var(--accent-primary);
+			font-weight: 700;
+		}
+
+		/* --- HERO --- */
+        #hero {
+			padding: 100px 20px 40px 20px;
+            display: flex;
+            align-items: center;
+			justify-content: center;
+    		max-width: 1000px;
+			margin: auto;
+			text-align: center;
+        }
+
+        .hero-content h1 { font-size: 4rem; line-height: 1; margin-bottom: 20px; }
+		.hero-content h1 strong { color: var(--accent-primary); }
+        .hero-content p { font-size: 1.2rem; color: var(--text-muted); max-width: 600px; }
+
+		/* --- LAB --- */
+		select {
+			background: var(--bg-darker);
+			color: var(--text-primary);
+			border: 2px solid var(--accent-primary);
+			padding: 8px 16px;
+			border-radius: 8px;
+			font-size: 1rem;
+			cursor: pointer;
+			outline: none;
+		}
+
+		.goal-box {
+			margin-top: 20px;
+			padding: 15px;
+			border: 1px dashed var(--accent-primary);
+			border-radius: 8px;
+			text-align: center;
+			min-height: 60px;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.button {
+			background: transparent;
+			color: var(--accent-primary);
+			border: 2px solid var(--accent-primary);
+			padding: 10px 20px;
+			border-radius: 8px;
+			cursor: pointer;
+			font-weight: 600;
+			transition: 0.2s;
+		}
+
+		.button:hover { background: var(--accent-primary); color: var(--bg-darker); }
+
+		@media (max-width: 600px) {
+			.hero-content h1 { font-size: 2.5rem; }
+			.circuit-container { gap: 20px; }
+		}
+	</style>
+</head>
+<body>
+
+	<div id="hero">
+		<div class="hero-content">
+			<h1 id="tutorial-title">The Flow of <strong>Logic</strong></h1>
+			<p id="tutorial-tagline">Master the fundamental building blocks of computing by experimenting with digital circuits and gates.</p>
+		</div>
+	</div>
+
+<main>
+
+	<section id="intro">
+		<h2>1. The Power of True and False</h2>
+		<p>Welcome! At the heart of every computer is a simple concept: Logic. Computers don't understand nuance; they see the world in two states: <strong>True</strong> or <strong>False</strong>.</p>
+		<p>Think of a light switch. It’s either <strong>ON</strong> (True) or <strong>OFF</strong> (False). When we combine these switches in different ways, we create "Logic Gates." These gates decide whether electricity—or information—is allowed to flow through.</p>
+		<p>Before we dive into the gates, try toggling this single switch. Notice how the state changes from False to True.</p>
+		
+		<div class="card">
+			<div class="circuit-container">
+				<div class="inputs">
+					<div class="switch-wrapper" id="s1-input" onclick="toggleSwitch('s1-input', updateS1)">
+						<div class="toggle"></div>
+						<span class="switch-label">INPUT</span>
+					</div>
+				</div>
+				<div class="lightbulb" id="s1-bulb">
+					<svg class="bulb-icon" viewBox="0 0 24 24"><path d="M9 21h6v-1H9v1zM12 2C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>
+					<span class="status-text">FALSE (0)</span>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<section id="not-gate">
+		<h2>2. The Great Flip (NOT)</h2>
+		<p>The simplest logic operator is <strong>NOT</strong>. Its job is to be a contrarian: it takes whatever you give it and flips it to the opposite.</p>
+		<p>If you provide a <strong>True</strong> input, the NOT gate outputs <strong>False</strong>. If you provide <strong>False</strong>, it outputs <strong>True</strong>. It’s like a "Reverse" button for your data.</p>
+		<p>Try it out below. See if you can make the lightbulb turn <strong>ON</strong> by turning the switch <strong>OFF</strong>.</p>
+
+		<div class="card">
+			<div class="circuit-container">
+				<div class="inputs">
+					<div class="switch-wrapper" id="s2-input" onclick="toggleSwitch('s2-input', updateS2)">
+						<div class="toggle"></div>
+						<span class="switch-label">INPUT</span>
+					</div>
+				</div>
+				<div class="gate-box">NOT</div>
+				<div class="lightbulb" id="s2-bulb">
+					<svg class="bulb-icon" viewBox="0 0 24 24"><path d="M9 21h6v-1H9v1zM12 2C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>
+					<span class="status-text">FALSE (0)</span>
+				</div>
+			</div>
+			<table id="s2-table">
+				<thead><tr><th>Input</th><th>Output</th></tr></thead>
+				<tbody>
+					<tr id="s2-row-0"><td>False (0)</td><td>True (1)</td></tr>
+					<tr id="s2-row-1"><td>True (1)</td><td>False (0)</td></tr>
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section id="and-gate">
+		<h2>3. The Strict Gatekeeper (AND)</h2>
+		<p>Now things get interesting. Most logic involves more than one input. The <strong>AND</strong> operator is like a very strict security guard.</p>
+		<p>For the <strong>AND</strong> gate to output <strong>True</strong>, <strong>both</strong> inputs must be <strong>True</strong>. If even one switch is OFF, the light stays dark.</p>
+		<p>Imagine a safety system on a machine: it only starts if you press Button A <strong>AND</strong> Button B at the same time.</p>
+
+		<div class="card">
+			<div class="circuit-container">
+				<div class="inputs">
+					<div class="switch-wrapper" id="s3-a" onclick="toggleSwitch('s3-a', updateS3)">
+						<div class="toggle"></div>
+						<span class="switch-label">INPUT A</span>
+					</div>
+					<div class="switch-wrapper" id="s3-b" onclick="toggleSwitch('s3-b', updateS3)">
+						<div class="toggle"></div>
+						<span class="switch-label">INPUT B</span>
+					</div>
+				</div>
+				<div class="gate-box">AND</div>
+				<div class="lightbulb" id="s3-bulb">
+					<svg class="bulb-icon" viewBox="0 0 24 24"><path d="M9 21h6v-1H9v1zM12 2C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>
+					<span class="status-text">FALSE (0)</span>
+				</div>
+			</div>
+			<table id="s3-table">
+				<thead><tr><th>A</th><th>B</th><th>Output</th></tr></thead>
+				<tbody>
+					<tr id="s3-row-00"><td>0</td><td>0</td><td>0</td></tr>
+					<tr id="s3-row-10"><td>1</td><td>0</td><td>0</td></tr>
+					<tr id="s3-row-01"><td>0</td><td>1</td><td>0</td></tr>
+					<tr id="s3-row-11"><td>1</td><td>1</td><td>1</td></tr>
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section id="or-gate">
+		<h2>4. The Open Door (OR)</h2>
+		<p>The <strong>OR</strong> operator is much more relaxed than AND. It only needs <strong>at least one</strong> input to be <strong>True</strong> to let the power through.</p>
+		<p>If Switch A is ON, the light turns on. If Switch B is ON, the light turns on. If <strong>both</strong> are ON, the light still stays on! It only fails if everything is <strong>False</strong>.</p>
+		<p>Think of it like a doorbell system with two buttons. If either button is pressed, the bell rings.</p>
+
+		<div class="card">
+			<div class="circuit-container">
+				<div class="inputs">
+					<div class="switch-wrapper" id="s4-a" onclick="toggleSwitch('s4-a', updateS4)">
+						<div class="toggle"></div>
+						<span class="switch-label">INPUT A</span>
+					</div>
+					<div class="switch-wrapper" id="s4-b" onclick="toggleSwitch('s4-b', updateS4)">
+						<div class="toggle"></div>
+						<span class="switch-label">INPUT B</span>
+					</div>
+				</div>
+				<div class="gate-box">OR</div>
+				<div class="lightbulb" id="s4-bulb">
+					<svg class="bulb-icon" viewBox="0 0 24 24"><path d="M9 21h6v-1H9v1zM12 2C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>
+					<span class="status-text">FALSE (0)</span>
+				</div>
+			</div>
+			<p style="text-align: center; font-size: 0.9rem;"><em>Can you find the only combination that keeps the light OFF?</em></p>
+			<table id="s4-table">
+				<thead><tr><th>A</th><th>B</th><th>Output</th></tr></thead>
+				<tbody>
+					<tr id="s4-row-00"><td>0</td><td>0</td><td>0</td></tr>
+					<tr id="s4-row-10"><td>1</td><td>0</td><td>1</td></tr>
+					<tr id="s4-row-01"><td>0</td><td>1</td><td>1</td></tr>
+					<tr id="s4-row-11"><td>1</td><td>1</td><td>1</td></tr>
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section id="xor-gate">
+		<h2>5. The Odd One Out (XOR)</h2>
+		<p>The <strong>XOR</strong> (Exclusive OR) operator is the most specific. It wants <strong>exactly one</strong> input to be True.</p>
+		<p>Think of it as a "difference detector." If the inputs are different, the output is <strong>True</strong>. If they are the same (both ON or both OFF), the output is <strong>False</strong>.</p>
+		<p>This is often used in "hallway switches" where two different switches control one light. Flipping either one changes the state of the light.</p>
+
+		<div class="card">
+			<div class="circuit-container">
+				<div class="inputs">
+					<div class="switch-wrapper" id="s5-a" onclick="toggleSwitch('s5-a', updateS5)">
+						<div class="toggle"></div>
+						<span class="switch-label">INPUT A</span>
+					</div>
+					<div class="switch-wrapper" id="s5-b" onclick="toggleSwitch('s5-b', updateS5)">
+						<div class="toggle"></div>
+						<span class="switch-label">INPUT B</span>
+					</div>
+				</div>
+				<div class="gate-box">XOR</div>
+				<div class="lightbulb" id="s5-bulb">
+					<svg class="bulb-icon" viewBox="0 0 24 24"><path d="M9 21h6v-1H9v1zM12 2C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>
+					<span class="status-text">FALSE (0)</span>
+				</div>
+			</div>
+			<table id="s5-table">
+				<thead><tr><th>A</th><th>B</th><th>Output</th></tr></thead>
+				<tbody>
+					<tr id="s5-row-00"><td>0</td><td>0</td><td>0</td></tr>
+					<tr id="s5-row-10"><td>1</td><td>0</td><td>1</td></tr>
+					<tr id="s5-row-01"><td>0</td><td>1</td><td>1</td></tr>
+					<tr id="s5-row-11"><td>1</td><td>1</td><td>0</td></tr>
+				</tbody>
+			</table>
+		</div>
+	</section>
+
+	<section id="lab">
+		<h2>6. The Logic Lab</h2>
+		<p>You’ve mastered the basics! In the real world, computer chips combine thousands of these gates to perform complex calculations.</p>
+		<p>In this final "Logic Lab," you can choose which gate to install. Before you click the switches, try to predict: will the light turn on?</p>
+
+		<div class="card">
+			<div class="goal-box" id="lab-goal">Click "New Challenge" to start!</div>
+			<div class="circuit-container">
+				<div class="inputs">
+					<div class="switch-wrapper" id="lab-a" onclick="toggleSwitch('lab-a', updateLab)">
+						<div class="toggle"></div>
+						<span class="switch-label">INPUT A</span>
+					</div>
+					<div class="switch-wrapper" id="lab-b" onclick="toggleSwitch('lab-b', updateLab)">
+						<div class="toggle"></div>
+						<span class="switch-label">INPUT B</span>
+					</div>
+				</div>
+				<div style="display: flex; flex-direction: column; align-items: center; gap: 10px;">
+					<select id="gate-selector" onchange="updateLab()">
+						<option value="AND">AND</option>
+						<option value="OR">OR</option>
+						<option value="XOR">XOR</option>
+					</select>
+					<div class="gate-box" id="lab-gate-label">AND</div>
+				</div>
+				<div class="lightbulb" id="lab-bulb">
+					<svg class="bulb-icon" viewBox="0 0 24 24"><path d="M9 21h6v-1H9v1zM12 2C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>
+					<span class="status-text">FALSE (0)</span>
+				</div>
+			</div>
+			<button class="button" onclick="generateGoal()">New Challenge</button>
+		</div>
+
+		<p><strong>Reflection:</strong> Think about a login screen. You need a valid username <strong>AND</strong> a valid password. Which gate would a programmer use for that?</p>
+	</section>
+
+</main>
+
+<script>
+	// Helper to toggle switch state
+	function toggleSwitch(id, callback) {
+		const el = document.getElementById(id);
+		el.classList.toggle('active');
+		if (callback) callback();
+	}
+
+	function isON(id) {
+		return document.getElementById(id).classList.contains('active');
+	}
+
+	function updateBulb(bulbId, state) {
+		const bulb = document.getElementById(bulbId);
+		const icon = bulb.querySelector('.bulb-icon');
+		const text = bulb.querySelector('.status-text');
+		if (state) {
+			icon.classList.add('on');
+			text.classList.add('on');
+			text.innerText = "TRUE (1)";
+		} else {
+			icon.classList.remove('on');
+			text.classList.remove('on');
+			text.innerText = "FALSE (0)";
+		}
+	}
+
+	function highlightRow(tableId, rowId) {
+		const rows = document.querySelectorAll(`#${tableId} tbody tr`);
+		rows.forEach(r => r.classList.remove('active-row'));
+		const active = document.getElementById(rowId);
+		if (active) active.classList.add('active-row');
+	}
+
+	// Section 1 Logic
+	function updateS1() {
+		updateBulb('s1-bulb', isON('s1-input'));
+	}
+
+	// Section 2 Logic (NOT)
+	function updateS2() {
+		const input = isON('s2-input');
+		const output = !input;
+		updateBulb('s2-bulb', output);
+		highlightRow('s2-table', `s2-row-${input ? 1 : 0}`);
+	}
+
+	// Section 3 Logic (AND)
+	function updateS3() {
+		const a = isON('s3-a');
+		const b = isON('s3-b');
+		const output = a && b;
+		updateBulb('s3-bulb', output);
+		highlightRow('s3-table', `s3-row-${a ? 1 : 0}${b ? 1 : 0}`);
+	}
+
+	// Section 4 Logic (OR)
+	function updateS4() {
+		const a = isON('s4-a');
+		const b = isON('s4-b');
+		const output = a || b;
+		updateBulb('s4-bulb', output);
+		highlightRow('s4-table', `s4-row-${a ? 1 : 0}${b ? 1 : 0}`);
+	}
+
+	// Section 5 Logic (XOR)
+	function updateS5() {
+		const a = isON('s5-a');
+		const b = isON('s5-b');
+		const output = (a || b) && !(a && b);
+		updateBulb('s5-bulb', output);
+		highlightRow('s5-table', `s5-row-${a ? 1 : 0}${b ? 1 : 0}`);
+	}
+
+	// Section 6 Logic (Lab)
+	let currentGoal = null;
+	let skipNextCheck = false;
+
+	function updateLab() {
+		const a = isON('lab-a');
+		const b = isON('lab-b');
+		const gate = document.getElementById('gate-selector').value;
+		document.getElementById('lab-gate-label').innerText = gate;
+		
+		let output = false;
+		if (gate === 'AND') output = a && b;
+		if (gate === 'OR') output = a || b;
+		if (gate === 'XOR') output = (a || b) && !(a && b);
+
+		updateBulb('lab-bulb', output);
+		if (skipNextCheck) {
+			skipNextCheck = false;
+		} else {
+			checkGoal(output);
+		}
+	}
+
+	function generateGoal() {
+		const gates = ['AND', 'OR', 'XOR'];
+		const states = ['ON', 'OFF'];
+		const gate = gates[Math.floor(Math.random() * gates.length)];
+		const state = states[Math.floor(Math.random() * states.length)];
+		
+		currentGoal = { gate, state };
+		document.getElementById('lab-goal').innerHTML = `Challenge: Make the light turn <strong>${state}</strong> using an <strong>${gate}</strong> gate.`;
+		document.getElementById('lab-goal').style.borderColor = 'var(--accent-primary)';
+		document.getElementById('lab-a').classList.remove('active');
+		document.getElementById('lab-b').classList.remove('active');
+		document.getElementById('gate-selector').value = gate;
+		skipNextCheck = true;
+		updateLab();
+	}
+
+	function checkGoal(currentOutput) {
+		if (!currentGoal) return;
+		const goalMet = (currentGoal.state === 'ON' && currentOutput) || (currentGoal.state === 'OFF' && !currentOutput);
+		const gateMet = document.getElementById('gate-selector').value === currentGoal.gate;
+
+		if (goalMet && gateMet) {
+			document.getElementById('lab-goal').innerHTML = "✨ <strong>Success!</strong> You solved the logic puzzle.";
+			document.getElementById('lab-goal').style.borderColor = 'var(--positive)';
+		}
+	}
+
+	// Initialize
+	window.onload = () => {
+		updateS1();
+		updateS2();
+		updateS3();
+		updateS4();
+		updateS5();
+		updateLab();
+	};
+</script>
+</body>
+</html>

@@ -4,6 +4,8 @@ import { ArrowRight } from "lucide-react"
 import { motion, stagger, type Variants, useInView, useMotionValueEvent, useScroll, useTransform } from "motion/react"
 import { Card } from "@/components/ui/card"
 import { fetchProjects, type Project } from "@/lib/api"
+import { fetchExamples } from "@/lib/archive"
+import { useArchiveMode } from "@/lib/archive-mode"
 import GeneratorForm from "@/components/generator-form"
 import { ProjectCard } from "@/components/project-card"
 
@@ -19,6 +21,7 @@ export function LandingPage() {
   const stepOneInView = useInView(stepOneBottomRef, { once: true })
   const stepTwoInView = useInView(stepTwoBottomRef, { once: true })
   const stepThreeInView = useInView(stepThreeBottomRef, { once: true })
+  const { archiveMode, ready: archiveReady } = useArchiveMode()
   const [projects, setProjects] = useState<Project[]>([])
   const [projectsLoaded, setProjectsLoaded] = useState(false)
   const [shimmerDismissed, setShimmerDismissed] = useState(false)
@@ -83,8 +86,11 @@ export function LandingPage() {
   }, [])
 
   useEffect(() => {
+    if (!archiveReady) return
     let mounted = true
-    fetchProjects()
+    setProjectsLoaded(false)
+    const loader = archiveMode ? fetchExamples() : fetchProjects()
+    loader
       .then((data) => {
         if (mounted) setProjects(data.filter((p) => p.status === "public"))
       })
@@ -95,7 +101,7 @@ export function LandingPage() {
     return () => {
       mounted = false
     }
-  }, [])
+  }, [archiveMode, archiveReady])
 
   useMotionValueEvent(scrollY, "change", (latest) => {
     if (!shimmerDismissed && latest >= 260) setShimmerDismissed(true)
@@ -150,14 +156,16 @@ export function LandingPage() {
             </p>
           </div>
 
-          <GeneratorForm />
+          <GeneratorForm archived={!archiveReady || archiveMode} />
         </div>
       </section>
 
       {/* Gallery Section */}
       <section className="w-full px-6 py-24">
         <div className="mb-12 flex items-center justify-center">
-          <h2 className="text-3xl font-bold tracking-tight">View Recently Generated Tutorials</h2>
+          <h2 className="text-3xl font-bold tracking-tight">
+            {archiveMode ? "Example Tutorials" : "View Recently Generated Tutorials"}
+          </h2>
         </div>
         <motion.div
           className="mx-auto grid w-full grid-cols-[repeat(auto-fit,minmax(260px,320px))] justify-center gap-6"

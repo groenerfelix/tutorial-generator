@@ -36,7 +36,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJ_ROOT = os.path.abspath(os.path.join(BASE_DIR, ".."))
 PROJECTS_DIR = os.path.join(PROJ_ROOT, "tutorials")
 FRONTEND_DIR = os.path.join(PROJ_ROOT, "frontend")
-DIST_DIR = os.path.join(PROJ_ROOT, "dist")
+DIST_DIR = os.path.join(FRONTEND_DIR, "dist")
 
 DB_PATH = os.path.join(BASE_DIR, "projects.db")
 

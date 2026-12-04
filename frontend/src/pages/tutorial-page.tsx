@@ -1,7 +1,9 @@
-import { useParams } from "react-router-dom"
+import { Link, useParams } from "react-router-dom"
 import { useEffect, useState } from "react"
 import { AlertCircle, AlertTriangle, X } from "lucide-react"
 import { fetchProjectDetails, type ProjectDetails } from "../lib/api"
+import { fetchExampleDetails } from "@/lib/archive"
+import { useArchiveMode } from "@/lib/archive-mode"
 import { StepsTracker } from "@/components/steps-tracker"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -18,6 +20,7 @@ type PageState =
 
 export function TutorialPage() {
     const { id } = useParams<{ id: string }>()
+    const { archiveMode, ready: archiveReady } = useArchiveMode()
     const [pageState, setPageState] = useState<PageState>({ type: "loading" })
     const [showFailureBanner, setShowFailureBanner] = useState(true)
     const [title, setTitle] = useState<string | null>(null)
@@ -25,7 +28,7 @@ export function TutorialPage() {
     const [startedAt, setStartedAt] = useState<string | null>(null)
 
     const refetchStatus = () => {
-        if (!id) return
+        if (!id || archiveMode) return
         fetchProjectDetails(id)
             .then((res) => {
                 setTitle(res.title)
@@ -62,30 +65,50 @@ export function TutorialPage() {
             setPageState({ type: "error", message: "Missing project ID" })
             return
         }
+        if (!archiveReady) return
 
         setPageState({ type: "loading" })
-        fetchProjectDetails(id)
-            .then((res) => {
-                if (cancelled) return
-                setTitle(res.title)
-                setStartedAt(res.timestamp)
-                updateStateFromStatus(res.status)
-                setUrl(res.url)
-            })
-            .catch((err: Error) => {
-                if (cancelled) return
-                // Check for 404 in the error message
-                if (err.message.includes("404")) {
-                    setPageState({ type: "not-found" })
-                } else {
+
+        if (archiveMode) {
+            fetchExampleDetails(id)
+                .then((res) => {
+                    if (cancelled) return
+                    if (!res) {
+                        setPageState({ type: "not-found" })
+                        return
+                    }
+                    setTitle(res.title)
+                    setStartedAt(res.timestamp)
+                    setUrl(res.url)
+                    setPageState({ type: "ready" })
+                })
+                .catch((err: Error) => {
+                    if (cancelled) return
                     setPageState({ type: "error", message: err.message })
-                }
-            })
+                })
+        } else {
+            fetchProjectDetails(id)
+                .then((res) => {
+                    if (cancelled) return
+                    setTitle(res.title)
+                    setStartedAt(res.timestamp)
+                    updateStateFromStatus(res.status)
+                    setUrl(res.url)
+                })
+                .catch((err: Error) => {
+                    if (cancelled) return
+                    if (err.message.includes("404")) {
+                        setPageState({ type: "not-found" })
+                    } else {
+                        setPageState({ type: "error", message: err.message })
+                    }
+                })
+        }
 
         return () => {
             cancelled = true
         }
-    }, [id])
+    }, [id, archiveMode, archiveReady])
 
     if (pageState.type === "loading") {
         return (
@@ -133,7 +156,7 @@ export function TutorialPage() {
                     <EmptyDescription>Project not found</EmptyDescription>
                 </EmptyHeader>
                 <Button asChild variant="outline">
-                    <a href="/">Back to Home</a>
+                    <Link to="/">Back to Home</Link>
                 </Button>
             </Empty>
         )
@@ -148,7 +171,7 @@ export function TutorialPage() {
                     <AlertDescription>{pageState.message}</AlertDescription>
                 </Alert>
                 <Button asChild variant="outline">
-                    <a href="/">Back to Home</a>
+                    <Link to="/">Back to Home</Link>
                 </Button>
             </div>
         )
