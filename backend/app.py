@@ -26,7 +26,6 @@ if IS_ENV_VAR:
     from dotenv import load_dotenv
     load_dotenv()
 
-import analytics_sdk
 import db as dbmod
 import generator
 from task_tracker import tracker
@@ -78,9 +77,6 @@ def list_projects():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup actions
-    if analytics_sdk.SDK_READY:
-        analytics_sdk.start_worker()
-
     init_db()
     # Set the event loop on the task tracker for thread-safe publishing
     try:
@@ -89,11 +85,7 @@ async def lifespan(app: FastAPI):
     except Exception:
         pass
 
-    try:
-        yield
-    finally:
-        if analytics_sdk.SDK_READY:
-            analytics_sdk.shutdown_worker()
+    yield
 
 # create app with lifespan
 app = FastAPI(lifespan = lifespan)
@@ -106,8 +98,6 @@ app.add_middleware(
     allow_headers = ["*"],
 )
 
-analytics_sdk.fastapi_middleware.install(app)
-
 
 @app.post("/generate")
 def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
@@ -119,11 +109,8 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
     # Rate limiting: check today's project count against configured daily limit
     try:
         todays_projects = dbmod.get_todays_projects_count()
-    except Exception as e:
-        analytics_sdk.log_exception(
-            location = "backend.app.generate.rate_limit",
-            error = e
-        )
+    except Exception:
+        logger.exception("[backend.app.generate.rate_limit] Error checking daily project limit")
         raise HTTPException(status_code = 500, detail = "Error checking daily project limit")
 
     if todays_projects >= PROJECTS_DAILY_LIMIT:
@@ -160,27 +147,12 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
     )
 
     # start generation in background thread and immediately return
-    generation_span = analytics_sdk.start_span(
-        code = "tutorial-generation"
-    )
-
-    def _bg_run(
-            topic:str,
-            user_info:str,
-            project_id:str,
-            generation_span:analytics_sdk.ActiveSpan | None
-        ):
-        trace_id = generation_span.trace_id if generation_span else None
-        span_status = "failure"
-        span_details = {"project_id": project_id}
-
+    def _bg_run(topic:str, user_info:str, project_id:str):
         try:
             result = generator.generate(
                 topic = topic,
                 user_info = user_info,
-                project_id = project_id,
-                trace_id = trace_id,
-                generation_span_id = generation_span.id if generation_span else None
+                project_id = project_id
             )
             success = result.get('result', 'failure')
             logger.info("Generation finished for project %s with result: %s", project_id, result)
@@ -201,17 +173,8 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
                 user = "guest", 
                 status = status
             )
-
-            span_status = "success"
-            span_details["result"] = success
-        except Exception as e:
-            if not getattr(e, "_analytics_logged", False):
-                analytics_sdk.log_exception(
-                    location = "backend.app.generate.background",
-                    error = e,
-                    trace_id = trace_id,
-                    details = span_details
-                )
+        except Exception:
+            logger.exception("[backend.app.generate.background] Generation failed for project %s", project_id)
             # Save project with failure status on error
             dbmod.save_project(
                 project_id = project_id, 
@@ -222,14 +185,8 @@ def generate(req: GenerateRequest, background_tasks: BackgroundTasks):
                 user = "guest",
                 status = "fatal"
             )
-        finally:
-            analytics_sdk.end_span(
-                span = generation_span,
-                status = span_status,
-                details = span_details
-            )
 
-    background_tasks.add_task(_bg_run, topic, user_info, project_id, generation_span)
+    background_tasks.add_task(_bg_run, topic, user_info, project_id)
 
     return {"status": "started", "project_id": project_id}
 
@@ -301,10 +258,7 @@ def adjust_projects_limit(req: AdjustLimitRequest, x_admin_password: str = Heade
         global PROJECTS_DAILY_LIMIT
         PROJECTS_DAILY_LIMIT = max(0, PROJECTS_DAILY_LIMIT + int(req.amount))
     except Exception as e:
-        analytics_sdk.log_exception(
-            location = "backend.app.adjust_projects_limit",
-            error = e
-        )
+        logger.exception("[backend.app.adjust_projects_limit] Failed to adjust projects limit")
         raise HTTPException(status_code = 500, detail = str(e))
     return {"status": "ok", "new_limit": PROJECTS_DAILY_LIMIT}
 
@@ -318,11 +272,8 @@ def get_status():
     # include projects today and the configured daily projects limit
     try:
         todays_projects = dbmod.get_todays_projects_count()
-    except Exception as e:
-        analytics_sdk.log_exception(
-            location = "backend.app.status.projects_count",
-            error = e
-        )
+    except Exception:
+        logger.exception("[backend.app.status.projects_count] Error checking today's projects count")
         todays_projects = -1  # indicate error in checking
     projects_limit = PROJECTS_DAILY_LIMIT
 
@@ -420,11 +371,7 @@ def delete_project_endpoint(project_id: str, x_delete_password: str = Header(Non
     try:
         deleted = dbmod.delete_project(project_id)
     except Exception as e:
-        analytics_sdk.log_exception(
-            location = "backend.app.delete_project",
-            error = e,
-            details = {"project_id": project_id}
-        )
+        logger.exception("[backend.app.delete_project] Failed to delete project %s", project_id)
         raise HTTPException(status_code = 500, detail = str(e))
     if not deleted:
         # project existed according to get_project but delete reported no rows deleted
