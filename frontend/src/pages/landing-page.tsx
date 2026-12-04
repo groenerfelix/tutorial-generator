@@ -393,7 +393,7 @@ export function LandingPage() {
             Find details on the theoretical foundations and system implementation in our peer-reviewed paper!            
           </p>
           <p className="max-w-2xl mx-auto mt-8 text-sm text-md text-left text-muted-foreground py-4 border-t border-b border-foreground">
-            Gröner, F., Verma, A., & Bronowitz, J. (2026). Automatically Generating Interactive Learning Experiences with an LLM-Driven Agentic Pipeline. <i>In Proceedings of the Learning Engineering Research Network Convening (LERN 2026): From Insights to Implementation, Learning Engineering in Action.</i> <a href="https://doi.org/10.59668/2551.25387" target="_blank" className="underline hover:text-foreground underline-offset-4">https://doi.org/10.59668/2551.25387</a>
+            Gröner, F., Verma, A., & Bronowitz, J. (2026). Automatically Generating Interactive Learning Experiences with an LLM-Driven Agentic Pipeline. <i>In Proceedings of the Learning Engineering Research Network Convening (LERN 2026): From Insights to Implementation, Learning Engineering in Action.</i> <a href="https://doi.org/10.59668/2551.25387" target="_blank" rel="noopener noreferrer" data-umami-event="publication-doi-click" className="underline hover:text-foreground underline-offset-4">https://doi.org/10.59668/2551.25387</a>
           </p>
         </div>
         </section>
