@@ -8,18 +8,34 @@
     "status": "public"
   },
   {
-    "project_id": "test_project_2",
-    "title": "Mastering the Stack",
-    "tagline": "Explore the fundamental LIFO principle through a hands-on, visual journey into one of computer science's most essential structures.",
-    "timestamp": "2026-05-10T14:53:33.491961+00:00",
+    "project_id": "test_project",
+    "title": "Binary Arithmetic: The Computer's Language",
+    "tagline": "Unlock the secrets of how computers perform calculations with this interactive, step-by-step tutorial.",
+    "timestamp": "2026-05-03T19:14:07.059257+00:00",
     "user": "guest",
     "status": "public"
   },
   {
-    "project_id": "learning_engineering_process_cycle",
-    "title": "Learning Engineering",
-    "tagline": "Master the data-driven loop that transforms education from a static product into a dynamic science.",
-    "timestamp": "2026-01-28T03:38:50.877960+00:00",
+    "project_id": "colour_theory",
+    "title": "The Science of Sight: A Color Theory Journey",
+    "tagline": "From the physics of light to the art of design. Master the spectrum through interactive exploration.",
+    "timestamp": "2026-01-18T16:33:48.000000+00:00",
+    "user": "guest",
+    "status": "public"
+  },
+  {
+    "project_id": "cook_s_d_and_leverage",
+    "title": "Leverage vs. Cook's Distance",
+    "tagline": "Master the art of identifying influential data points through direct manipulation and real-time diagnostics.",
+    "timestamp": "2026-01-14T05:13:42.117213+00:00",
+    "user": "guest",
+    "status": "public"
+  },
+  {
+    "project_id": "time_based_one_time_password_algorithm_4",
+    "title": "How TOTP Works: The Science of 2FA",
+    "tagline": "Ever wondered how your phone generates those 6-digit codes without an internet connection? Let's break down the TOTP algorithm step-by-step.",
+    "timestamp": "2026-01-14T04:07:34.000000+00:00",
     "user": "guest",
     "status": "public"
   },

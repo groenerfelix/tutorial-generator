@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<meta name="color-scheme" content="dark">
+	<title>Leverage vs. Cook's Distance</title>
+
+	<!-- Chart.js for the visualization -->
+	<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+	<style>
+		:root {
+			--bg-darker: oklch(0.15 0 0);
+			--bg-base: oklch(0.20 0 0);
+			--bg-lighter: oklch(1 0 0 / 10%);
+			--text-primary: oklch(0.985 0 0);
+			--text-muted: oklch(0.708 0 0);
+			--accent-primary: oklch(0.61 0.16 146); /* Greenish */
+			--accent-secondary: oklch(0.77 0.16 100);
+			--negative: oklch(0.6 0.18 25); /* Reddish */
+			--radius: 12px;
+			--gap: 20px;
+			--max-width: 800px;
+			--font-inter: 'Inter', system-ui, -apple-system, sans-serif;
+		}
+
+		* { box-sizing: border-box; margin: 0; padding: 0; }
+		html, body { height: 100%; background: var(--bg-darker); }
+		body {
+			font-family: var(--font-inter);
+			color: var(--text-primary);
+			line-height: 1.6;
+		}
+
+		h1, h2, h3 { margin-left: auto; margin-right: auto; text-align: center; }
+		p, ul { max-width: 85%; margin: 16px auto; color: var(--text-muted); }
+		strong { color: var(--accent-primary); font-weight: 600; }
+
+		main { width: 100vw; max-width: 1000px; margin: 0 auto; padding-bottom: 100px; }
+
+		section {
+			max-width: var(--max-width);
+			margin: 60px auto;
+			padding: 40px 20px;
+			border-bottom: 1px solid var(--bg-lighter);
+		}
+
+		.card {
+			padding: 32px;
+			background: var(--bg-base);
+			border: 1px solid var(--bg-lighter);
+			border-radius: var(--radius);
+			margin: 40px auto;
+			width: 100%;
+			display: flex;
+			flex-direction: column;
+			gap: var(--gap);
+		}
+
+		/* Visualization Styles */
+		.viz-container {
+			position: relative;
+			width: 100%;
+			height: 450px;
+			background: var(--bg-darker);
+			border-radius: var(--radius);
+			padding: 10px;
+			cursor: crosshair;
+		}
+
+		.stats-grid {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+			gap: 20px;
+			width: 100%;
+		}
+
+		.stat-box {
+			background: var(--bg-darker);
+			padding: 20px;
+			border-radius: var(--radius);
+			border: 1px solid var(--bg-lighter);
+			text-align: center;
+		}
+
+		.stat-label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+		.stat-value { font-size: 1.8rem; font-weight: 700; margin: 5px 0; font-variant-numeric: tabular-nums; }
+
+		.meter-container {
+			width: 100%;
+			height: 8px;
+			background: var(--bg-lighter);
+			border-radius: 4px;
+			overflow: hidden;
+			margin-top: 10px;
+		}
+
+		.meter-fill {
+			height: 100%;
+			width: 0%;
+			background: var(--accent-primary);
+			transition: width 0.1s ease, background-color 0.3s ease;
+		}
+
+		.meter-fill.warning { background: var(--negative); box-shadow: 0 0 10px var(--negative); }
+
+		.challenge-box {
+			border: 2px dashed var(--bg-lighter);
+			padding: 20px;
+			border-radius: var(--radius);
+			text-align: center;
+			transition: all 0.3s ease;
+		}
+
+		.challenge-box.success {
+			border-color: var(--accent-primary);
+			background: oklch(0.61 0.16 146 / 10%);
+		}
+
+		.button-group {
+			display: flex;
+			gap: 10px;
+			justify-content: center;
+			flex-wrap: wrap;
+		}
+
+		.button {
+			background: transparent;
+			color: var(--text-muted);
+			border: 1px solid var(--text-muted);
+			padding: 10px 20px;
+			border-radius: 6px;
+			cursor: pointer;
+			font-weight: 600;
+			transition: 0.2s;
+		}
+
+		.button:hover { border-color: var(--text-primary); color: var(--text-primary); }
+		.button.active { border-color: var(--accent-primary); color: var(--accent-primary); background: oklch(0.61 0.16 146 / 5%); }
+
+		#hero {
+			padding: 100px 20px 40px;
+			text-align: center;
+		}
+
+		#hero h1 { font-size: 3.5rem; line-height: 1.1; margin-bottom: 20px; }
+		#hero p { font-size: 1.2rem; }
+
+		.hint { font-size: 0.9rem; font-style: italic; color: var(--text-muted); margin-top: 5px; }
+
+		@media (max-width: 600px) {
+			#hero h1 { font-size: 2.5rem; }
+			.stats-grid { grid-template-columns: 1fr; }
+		}
+	</style>
+</head>
+<body>
+
+	<div id="hero">
+		<div class="hero-content">
+			<h1 id="tutorial-title">Leverage vs. <strong>Cook's Distance</strong></h1>
+			<p id="tutorial-tagline">Master the art of identifying influential data points through direct manipulation and real-time diagnostics.</p>
+		</div>
+	</div>
+
+<main>
+
+	<section id="step1">
+		<h2>1. The Seesaw of Regression</h2>
+		<p>Think of a linear regression line like a <strong>seesaw</strong> balanced on a group of data points. Usually, the line sits comfortably in the middle of the crowd. But what happens when one data point decides to move away from the group?</p>
+		<p>In statistics, we want to know if a single observation is <strong>influential</strong>—meaning, if we deleted that one point, would our entire analysis change? To understand this, we need to look at <strong>Leverage</strong> and <strong>Cook's Distance</strong>.</p>
+		
+		<div class="card">
+			<div class="viz-container">
+				<canvas id="mainChart"></canvas>
+			</div>
+			<p style="text-align: center; font-size: 0.9rem;"><strong>Interactive:</strong> Click and drag the <span style="color: var(--negative)">Red Point</span> to see how it pulls the regression line.</p>
+		</div>
+	</section>
+
+	<section id="step2">
+		<h2>2. Leverage—The Power of the Edge</h2>
+		<p><strong>Leverage</strong> measures how "extreme" a point is in terms of its horizontal position (the X-axis). Imagine holding a long stick. If you push the stick near your hand, it doesn't move much. But if you push the very tip, you have a lot of "leverage" to move the whole thing.</p>
+		<p>Points far from the average X-value have high leverage. They have the <strong>potential</strong> to pull the line toward them. Try moving the Red Point horizontally and watch the meter.</p>
+		
+		<div class="stats-grid">
+			<div class="stat-box">
+				<div class="stat-label">Leverage Score (h<sub>ii</sub>)</div>
+				<div id="leverageVal" class="stat-value">0.10</div>
+				<div class="meter-container">
+					<div id="leverageMeter" class="meter-fill"></div>
+				</div>
+				<div class="hint">Higher as you move to the edges</div>
+			</div>
+			<div class="stat-box">
+				<div class="stat-label">X-Position</div>
+				<div id="xPosVal" class="stat-value">5.0</div>
+			</div>
+		</div>
+	</section>
+
+	<section id="step3">
+		<h2>3. Residuals—The "Distance" from the Truth</h2>
+		<p>Now, let's look at the vertical direction. A <strong>Residual</strong> is simply the distance between the actual point and the regression line. If a point is far above or below the line, it’s an outlier.</p>
+		<p>However, an outlier doesn't always change the model. If an outlier is in the middle of the X-axis, the other points "outvote" it. Try moving the Red Point <strong>straight up and down</strong> in the center. Does the line move much?</p>
+		
+		<div class="stats-grid">
+			<div class="stat-box">
+				<div class="stat-label">Residual (Error)</div>
+				<div id="residualVal" class="stat-value">0.00</div>
+				<div class="meter-container">
+					<div id="residualMeter" class="meter-fill"></div>
+				</div>
+				<div class="hint">Vertical distance to the line</div>
+			</div>
+			<div class="stat-box">
+				<div class="stat-label">Y-Position</div>
+				<div id="yPosVal" class="stat-value">5.0</div>
+			</div>
+		</div>
+	</section>
+
+	<section id="step4">
+		<h2>4. Cook’s Distance—The Final Impact</h2>
+		<p>Finally, we meet <strong>Cook’s Distance (Cook's D)</strong>. This is the "Influence" score. It combines Leverage and Residuals into one number. A point gets a high Cook's D if it has both <strong>High Leverage</strong> and a <strong>High Residual</strong>.</p>
+		<p>When both are true, that point "grabs" the line and pulls it. If Cook's D exceeds <strong>1.0</strong>, the point is generally considered highly influential.</p>
+		
+		<div class="card">
+			<div class="stat-box" style="width: 100%; border: 2px solid var(--bg-lighter);">
+				<div class="stat-label">Cook's Distance (Influence)</div>
+				<div id="cooksVal" class="stat-value">0.00</div>
+				<div class="meter-container" style="height: 15px;">
+					<div id="cooksMeter" class="meter-fill"></div>
+				</div>
+				<div id="cooksStatus" class="hint" style="margin-top: 10px;">Low Influence</div>
+			</div>
+		</div>
+	</section>
+
+	<section id="step5">
+		<h2>5. The Influence Challenge</h2>
+		<p>Can you manipulate the data to achieve these specific statistical states?</p>
+		
+		<div class="card">
+			<div class="button-group">
+				<button id="btnChallenge1" class="button" onclick="setChallenge(1)">Task 1: High Leverage, Low Influence</button>
+				<button id="btnChallenge2" class="button" onclick="setChallenge(2)">Task 2: High Influence</button>
+			</div>
+			<div id="challengeFeedback" class="challenge-box">
+				Select a challenge above and move the Red Point!
+			</div>
+		</div>
+	</section>
+
+	<section id="step6">
+		<h2>Summary and Reflection</h2>
+		<ul>
+			<li><strong>Leverage</strong> is about the X-axis (potential to move the line).</li>
+			<li><strong>Residual</strong> is about the Y-axis (distance from the line).</li>
+			<li><strong>Cook's Distance</strong> is the actual impact on the model.</li>
+		</ul>
+		<p>In the real world, a massive Cook's D doesn't mean you should automatically delete the point. It might be a typing error, or it might be the most important discovery in your dataset!</p>
+		
+		<div style="text-align: center; margin-top: 40px;">
+			<button class="button" onclick="resetData()">Reset Simulation</button>
+		</div>
+	</section>
+
+</main>
+
+<script>
+	// --- Data & State ---
+	let points = [
+		{x: 1, y: 1.2}, {x: 2, y: 1.8}, {x: 3, y: 3.2},
+		{x: 4, y: 3.8}, {x: 5, y: 5.1}, {x: 6, y: 5.9},
+		{x: 7, y: 7.2}, {x: 8, y: 8.1}, {x: 9, y: 8.8}
+	];
+	let targetPoint = {x: 5, y: 5};
+	let isDragging = false;
+	let currentChallenge = 0;
+
+	// --- Logic ---
+	function calculateRegression(allPoints) {
+		const n = allPoints.length;
+		let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+		allPoints.forEach(p => {
+			sumX += p.x; sumY += p.y;
+			sumXY += p.x * p.y; sumXX += p.x * p.x;
+		});
+		const denom = (n * sumXX - sumX * sumX);
+		let slope = 0;
+		if (denom !== 0) {
+			slope = (n * sumXY - sumX * sumY) / denom;
+		}
+		const intercept = (sumY - slope * sumX) / n;
+		return { slope, intercept, meanX: sumX / n, sumXX, sumX };
+	}
+
+	function updateStats() {
+		const allPoints = [...points, targetPoint];
+		let reg = calculateRegression(allPoints);
+		const n = allPoints.length;
+
+		let leverage, predictedY, residual, cooksD;
+
+		if (n <= 2) {
+			leverage = 1 / n;
+			predictedY = reg.slope * targetPoint.x + reg.intercept;
+			residual = targetPoint.y - predictedY;
+			cooksD = 0;
+		} else {
+			const meanX = reg.meanX;
+			const sumSqDiffX = allPoints.reduce((acc, p) => acc + Math.pow(p.x - meanX, 2), 0);
+			if (sumSqDiffX === 0) {
+				leverage = 1 / n;
+			} else {
+				leverage = (1 / n) + Math.pow(targetPoint.x - meanX, 2) / sumSqDiffX;
+			}
+
+			predictedY = reg.slope * targetPoint.x + reg.intercept;
+			residual = targetPoint.y - predictedY;
+
+			let mse = allPoints.reduce((acc, p) => acc + Math.pow(p.y - (reg.slope * p.x + reg.intercept), 2), 0) / (n - 2);
+			if (!isFinite(mse) || mse <= 0) {
+				mse = 0;
+			}
+			const eps = 1e-6;
+			if (mse > 0 && Math.abs(1 - leverage) >= eps) {
+				cooksD = (Math.pow(residual, 2) / (2 * mse)) * (leverage / Math.pow(1 - leverage, 2));
+			} else {
+				cooksD = 0;
+			}
+		}
+
+		if (!isFinite(reg.slope)) reg.slope = 0;
+		if (!isFinite(reg.intercept)) reg.intercept = 0;
+		if (!isFinite(predictedY)) predictedY = 0;
+		if (!isFinite(residual)) residual = 0;
+		if (!isFinite(cooksD) || cooksD < 0) cooksD = 0;
+		if (!isFinite(leverage) || leverage < 0) leverage = 0;
+
+		document.getElementById('leverageVal').innerText = leverage.toFixed(3);
+		document.getElementById('xPosVal').innerText = targetPoint.x.toFixed(1);
+		document.getElementById('leverageMeter').style.width = `${Math.min(leverage * 200, 100)}%`;
+
+		document.getElementById('residualVal').innerText = residual.toFixed(2);
+		document.getElementById('yPosVal').innerText = targetPoint.y.toFixed(1);
+		document.getElementById('residualMeter').style.width = `${Math.min(Math.abs(residual) * 20, 100)}%`;
+
+		const cooksEl = document.getElementById('cooksVal');
+		const cooksMeter = document.getElementById('cooksMeter');
+		cooksEl.innerText = cooksD.toFixed(3);
+		cooksMeter.style.width = `${Math.min(cooksD * 100, 100)}%`;
+		
+		if (cooksD > 1.0) {
+			cooksEl.style.color = 'var(--negative)';
+			cooksMeter.classList.add('warning');
+			document.getElementById('cooksStatus').innerText = "HIGH INFLUENCE: This point is dominating the model!";
+		} else {
+			cooksEl.style.color = 'var(--text-primary)';
+			cooksMeter.classList.remove('warning');
+			document.getElementById('cooksStatus').innerText = "Low Influence";
+		}
+
+		checkChallenge(leverage, cooksD, Math.abs(residual));
+
+		return { reg, cooksD, residual, predictedY };
+	}
+
+	function checkChallenge(lev, cooks, res) {
+		const feedback = document.getElementById('challengeFeedback');
+		if (currentChallenge === 1) {
+			if (lev > 0.25 && cooks < 0.1) {
+				feedback.innerText = "Correct! This point is extreme (High Leverage), but it follows the trend, so it doesn't change the model.";
+				feedback.className = "challenge-box success";
+			} else {
+				feedback.innerText = "Task 1: Move the point far left or right, but keep it close to the line's path.";
+				feedback.className = "challenge-box";
+			}
+		} else if (currentChallenge === 2) {
+			if (cooks > 1.0) {
+				feedback.innerText = "Correct! This point is pulling the entire model toward it. It has both leverage and a high residual.";
+				feedback.className = "challenge-box success";
+			} else {
+				feedback.innerText = "Task 2: Move the point to a far corner, away from the group and the line.";
+				feedback.className = "challenge-box";
+			}
+		}
+	}
+
+	function setChallenge(id) {
+		currentChallenge = id;
+		document.getElementById('btnChallenge1').classList.toggle('active', id === 1);
+		document.getElementById('btnChallenge2').classList.toggle('active', id === 2);
+		updateStats();
+	}
+
+	function resetData() {
+		targetPoint = {x: 5, y: 5};
+		currentChallenge = 0;
+		document.getElementById('btnChallenge1').classList.remove('active');
+		document.getElementById('btnChallenge2').classList.remove('active');
+		document.getElementById('challengeFeedback').innerText = "Select a challenge above and move the Red Point!";
+		document.getElementById('challengeFeedback').className = "challenge-box";
+		updateChart();
+	}
+
+	// --- Charting ---
+	let chart;
+	function initChart() {
+		if (chart) return;
+
+		const ctx = document.getElementById('mainChart').getContext('2d');
+		chart = new Chart(ctx, {
+			type: 'scatter',
+			data: {
+				datasets: [
+					{
+						label: 'Stable Points',
+						data: points,
+						backgroundColor: 'rgba(255, 255, 255, 0.3)',
+						pointRadius: 5
+					},
+					{
+						label: 'Target Point',
+						data: [targetPoint],
+						backgroundColor: 'oklch(0.6 0.18 25)',
+						pointRadius: 10,
+						pointHoverRadius: 12,
+						showLine: false
+					},
+					{
+						label: 'Regression Line',
+						data: [],
+						type: 'line',
+						borderColor: 'oklch(0.61 0.16 146)',
+						borderWidth: 2,
+						pointRadius: 0,
+						fill: false
+					},
+					{
+						label: 'Residual',
+						data: [],
+						type: 'line',
+						borderColor: 'rgba(255, 255, 255, 0.2)',
+						borderDash: [5, 5],
+						pointRadius: 0,
+						fill: false
+					}
+				]
+			},
+			options: {
+				responsive: true,
+				maintainAspectRatio: false,
+				animation: { duration: 0 },
+				scales: {
+					x: { min: 0, max: 10, grid: { color: 'rgba(255,255,255,0.05)' } },
+					y: { min: 0, max: 10, grid: { color: 'rgba(255,255,255,0.05)' } }
+				},
+				plugins: {
+					legend: { display: false }
+				},
+				events: ['mousedown', 'mousemove', 'mouseup', 'touchstart', 'touchmove', 'touchend']
+			}
+		});
+
+		const canvas = document.getElementById('mainChart');
+		
+		const handleMove = (e) => {
+			if (!isDragging) return;
+			const rect = canvas.getBoundingClientRect();
+			let x, y;
+			if (e.touches && e.touches.length > 0) {
+				x = e.touches[0].clientX;
+				y = e.touches[0].clientY;
+			} else if (e.clientX != null && e.clientY != null) {
+				x = e.clientX;
+				y = e.clientY;
+			} else {
+				return;
+			}
+			const mouseX = ((x - rect.left) / rect.width) * 10;
+			const mouseY = 10 - (((y - rect.top) / rect.height) * 10);
+			
+			targetPoint.x = Math.max(0, Math.min(10, mouseX));
+			targetPoint.y = Math.max(0, Math.min(10, mouseY));
+			updateChart();
+		};
+
+		const isOnTargetPoint = (e) => {
+			const rect = canvas.getBoundingClientRect();
+			let x, y;
+			if (e.touches && e.touches.length > 0) {
+				x = e.touches[0].clientX;
+				y = e.touches[0].clientY;
+			} else if (e.clientX != null && e.clientY != null) {
+				x = e.clientX;
+				y = e.clientY;
+			} else {
+				return false;
+			}
+			const mouseX = ((x - rect.left) / rect.width) * 10;
+			const mouseY = 10 - (((y - rect.top) / rect.height) * 10);
+			const dx = mouseX - targetPoint.x;
+			const dy = mouseY - targetPoint.y;
+			const dist = Math.sqrt(dx * dx + dy * dy);
+			return dist <= 0.5;
+		};
+
+		canvas.addEventListener('mousedown', (e) => {
+			if (isOnTargetPoint(e)) {
+				isDragging = true;
+			}
+		});
+		canvas.addEventListener('touchstart', (e) => {
+			if (isOnTargetPoint(e)) {
+				isDragging = true;
+				e.preventDefault();
+			}
+		}, {passive: false});
+		window.addEventListener('mousemove', handleMove);
+		window.addEventListener('touchmove', handleMove, {passive: false});
+		window.addEventListener('mouseup', () => isDragging = false);
+		window.addEventListener('touchend', () => isDragging = false);
+
+		updateChart();
+	}
+
+	function updateChart() {
+		if (!chart) return;
+
+		const { reg, cooksD, residual, predictedY } = updateStats();
+
+		if (!isFinite(reg.slope) || !isFinite(reg.intercept) || !isFinite(predictedY)) {
+			return;
+		}
+
+		chart.data.datasets[1].data = [targetPoint];
+		
+		chart.data.datasets[1].pointRadius = 8 + Math.min(cooksD * 15, 30);
+		chart.data.datasets[1].backgroundColor = cooksD > 1.0 ? 'oklch(0.6 0.18 25)' : 'oklch(0.7 0.1 25)';
+
+		const lineData = [
+			{x: 0, y: reg.intercept},
+			{x: 10, y: reg.slope * 10 + reg.intercept}
+		];
+		chart.data.datasets[2].data = lineData;
+
+		chart.data.datasets[3].data = [
+			{x: targetPoint.x, y: targetPoint.y},
+			{x: targetPoint.x, y: predictedY}
+		];
+
+		chart.update();
+	}
+
+	window.onload = initChart;
+</script>
+</body>
+</html>
